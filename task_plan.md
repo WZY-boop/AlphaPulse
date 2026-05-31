@@ -31,6 +31,7 @@ Design an optimized quantitative trading platform direction for the current Alph
 - [x] Implement Strategy Runtime Read Model Task 1: in-memory runtime result builder
 - [x] Implement Strategy Runtime Read Model Task 2: JSONL replay and portfolio result coverage
 - [x] Implement Strategy Runtime Read Model Task 3: public exports, planning docs, and scoped quality gates
+- [ ] Choose next phase after Strategy Runtime Read Model
 - [ ] Resolve unrelated existing full-suite failures and repository-wide coverage gate
 
 ## Decisions
@@ -60,6 +61,8 @@ Design an optimized quantitative trading platform direction for the current Alph
 - Strategy Runtime Read Model starts on 2026-05-31 on branch `codex/strategy-runtime-read-model`. Scope is read-side only: convert kernel `ORDER/TRADE/POSITION/ACCOUNT` events into `KernelBacktestResult` timelines, equity curve, final account, and final positions.
 - Strategy Runtime Read Model supports both in-memory runtime events and `JsonlEventStore.read_events()` replay. It intentionally does not calculate legacy metrics or rewrite legacy backtest result classes yet.
 - Strategy Runtime Read Model scoped trading-kernel quality gate is green as of 2026-05-31 with `45 passed` trading tests.
+- As of the latest sync on 2026-05-31, the repository is on `main` with a clean working tree and latest commit `f84f33e feat: add strategy runtime read model`.
+- Recommended next product slice is a read-side summary metrics layer over `KernelBacktestResult` before adding API/UI exposure. This keeps the trading kernel closed and turns canonical events into useful decision outputs.
 
 ## Errors Encountered
 | Error | Attempt | Resolution |

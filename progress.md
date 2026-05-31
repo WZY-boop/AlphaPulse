@@ -91,3 +91,4 @@
   - `python -m ruff check --no-cache src/alphapulse/domain/trading src/alphapulse/app/trading tests/unit/trading` -> passed
   - `python -m mypy --cache-dir .mypy_cache_trading src/alphapulse/domain/trading src/alphapulse/app/trading` -> passed
   - `python -m black --check src/alphapulse/domain/trading src/alphapulse/app/trading tests/unit/trading` -> passed
+- Resumed planning after read-model merge. Confirmed `main` is clean, latest commit is `f84f33e feat: add strategy runtime read model`, and the next-phase decision is still open.

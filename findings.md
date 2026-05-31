@@ -59,6 +59,7 @@
 - Strategy Runtime Read Model should be built from canonical events, not from `PaperTradingResult` internals. This keeps in-memory runtime and JSONL replay aligned.
 - `KernelBacktestResult` currently exposes timelines and final state but does not calculate legacy metrics. Metric calculation should be a later read-side layer over `equity_curve` and `trades`.
 - Final positions should be derived from the latest `POSITION` event per symbol, while final account should be the latest `ACCOUNT` event. This keeps replay deterministic without re-running risk or gateway logic.
+- The safest next phase is a summary metrics/read-side analytics layer on top of `KernelBacktestResult`: total return, max drawdown, trade count, win rate, average win/loss, turnover, and an extensible hook for Sharpe-like metrics once the benchmark/frequency contract is explicit.
 
 ## Open Questions
 - Whether MVP should support simulated trading only first, or also include a live brokerage gateway behind strict paper/live separation.
