@@ -68,3 +68,15 @@
   - `python -m ruff check --no-cache src/alphapulse/domain/trading src/alphapulse/app/trading tests/unit/trading` -> passed
   - `python -m mypy src/alphapulse/domain/trading src/alphapulse/app/trading` -> passed
   - `python -m black --check src/alphapulse/domain/trading src/alphapulse/app/trading tests/unit/trading` -> passed
+- User initialized CodeGraph locally; `.codegraph/` is ignored by the user's pending `.gitignore` change and was not included in the Strategy Runtime feature changes.
+- Created branch `codex/unified-strategy-runtime` for the Strategy Runtime adapter work.
+- Used CodeGraph context/query/callers/impact commands to inspect existing `SMACrossStrategy`, `PortfolioSMACrossStrategy`, `backtest_sma_cross`, and `PaperTradingLoop` entry points.
+- Wrote Strategy Runtime implementation plan at `docs/superpowers/plans/2026-05-31-alphapulse-unified-strategy-runtime.md`.
+- Wrote failing tests for adapting existing SMA and portfolio strategy signals into the Phase 1-3 paper trading kernel path.
+- Implemented `LegacyStrategySignalAdapter`, `StrategyOrderIntent`, `StrategyPaperRuntime`, and `StrategyRuntimeResult` in `python-engine/src/alphapulse/app/trading/strategy_runtime.py`.
+- The Strategy Runtime adapter keeps legacy backtest functions unchanged and routes adapted signals through `PaperTradingLoop`, preserving risk, audit, paper gateway, portfolio/account events, and request-id idempotency.
+- Strategy Runtime scoped verification passed:
+  - `python -m pytest tests/unit/trading -q --no-cov` -> `42 passed`
+  - `python -m ruff check --no-cache src/alphapulse/domain/trading src/alphapulse/app/trading tests/unit/trading` -> passed
+  - `python -m mypy --cache-dir .mypy_cache_trading src/alphapulse/domain/trading src/alphapulse/app/trading` -> passed
+  - `python -m black --check src/alphapulse/domain/trading src/alphapulse/app/trading tests/unit/trading` -> passed

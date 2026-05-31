@@ -11,12 +11,19 @@ from alphapulse.app.trading.paper_gateway import PaperExecution, PaperGateway
 from alphapulse.app.trading.portfolio import InMemoryPortfolio, PortfolioSnapshot
 from alphapulse.app.trading.recovery import PortfolioRecovery, recover_processed_request_ids
 from alphapulse.app.trading.risk import RiskPreCheck
+from alphapulse.app.trading.strategy_runtime import (
+    LegacyStrategySignalAdapter,
+    StrategyOrderIntent,
+    StrategyPaperRuntime,
+    StrategyRuntimeResult,
+)
 
 __all__ = [
     "DuplicateOrderRequestError",
     "EventEngine",
     "InMemoryPortfolio",
     "JsonlEventStore",
+    "LegacyStrategySignalAdapter",
     "PaperExecution",
     "PaperGateway",
     "PaperTradingLoop",
@@ -24,5 +31,8 @@ __all__ = [
     "PortfolioRecovery",
     "PortfolioSnapshot",
     "RiskPreCheck",
+    "StrategyOrderIntent",
+    "StrategyPaperRuntime",
+    "StrategyRuntimeResult",
     "recover_processed_request_ids",
 ]

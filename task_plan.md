@@ -25,6 +25,9 @@ Design an optimized quantitative trading platform direction for the current Alph
 - [x] Implement Phase 3 Task 1: append-only JSONL event store
 - [x] Implement Phase 3 Task 2: portfolio replay and request-id recovery
 - [x] Implement Phase 3 Task 3: duplicate request-id guard, public exports, docs, and scoped quality gates
+- [x] Implement Strategy Runtime Task 1: single-symbol SMA adapter to trading kernel
+- [x] Implement Strategy Runtime Task 2: portfolio strategy adapter to trading kernel
+- [x] Implement Strategy Runtime Task 3: public exports, planning docs, and scoped quality gates
 - [ ] Resolve unrelated existing full-suite failures and repository-wide coverage gate
 
 ## Decisions
@@ -48,6 +51,9 @@ Design an optimized quantitative trading platform direction for the current Alph
 - Phase 3 persists the existing event stream through an `EventEngine` general handler and recovers portfolio state by replaying unique `TRADE` events from a known initial account.
 - Phase 3 treats `request_id` as the first idempotency boundary: persisted `ORDER_REQUEST` events can seed a recovered `PaperTradingLoop`, and duplicates fail before publishing a second command.
 - Phase 3 scoped trading-kernel quality gate is green as of 2026-05-31. The durable path is `Event -> JsonlEventStore -> read_events -> PortfolioRecovery`.
+- Unified Strategy Runtime starts on 2026-05-31 on branch `codex/unified-strategy-runtime`. Scope is adapter-first strategy execution only: existing SMA/portfolio `generate_signals` output is converted into typed trading `Signal` intents and submitted through `PaperTradingLoop`.
+- Unified Strategy Runtime intentionally keeps legacy `backtest_sma_cross` and `backtest_portfolio_sma_cross` intact. The new path proves `SMA/portfolio signals -> Signal -> OrderRequest -> Risk/AUDIT -> PaperGateway -> Position/Account`.
+- Unified Strategy Runtime scoped trading-kernel quality gate is green as of 2026-05-31 with `42 passed` trading tests.
 
 ## Errors Encountered
 | Error | Attempt | Resolution |

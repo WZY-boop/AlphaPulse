@@ -52,6 +52,10 @@
 - JSONL readback restores known typed payload models such as `OrderRequest`, `Trade`, `Position`, and `Account`; unknown audit metadata remains raw JSON-compatible data.
 - Portfolio recovery currently rebuilds from unique `TRADE` events and a known initial account. `POSITION` and `ACCOUNT` events remain audit/read-model evidence rather than the source of replay truth.
 - Recovered `ORDER_REQUEST` events define the first idempotency boundary: seed `PaperTradingLoop` with persisted request ids to reject duplicate retries before a second command event is published.
+- CodeGraph is useful for the Strategy Runtime phase because it identifies the small legacy surface that matters: `SMACrossStrategy.generate_signals`, `PortfolioSMACrossStrategy.generate_signals`, and their callers. The adapter can therefore avoid rewriting legacy backtest engines.
+- Unified Strategy Runtime should treat legacy strategies as signal producers only. Order creation, risk checks, audit events, paper matching, and portfolio/account mutation stay in `alphapulse.app.trading`.
+- The first Strategy Runtime slice uses fixed-lot sizing. This proves the shared kernel path without prematurely migrating portfolio allocation, stop-loss/take-profit, or equity-curve parity.
+- Legacy backtest functions remain compatibility paths. Future work can make them consume Strategy Runtime events or expose a separate read model, but this phase should not entangle old float/dataclass backtest trades with new Decimal/Pydantic trading facts.
 
 ## Open Questions
 - Whether MVP should support simulated trading only first, or also include a live brokerage gateway behind strict paper/live separation.
