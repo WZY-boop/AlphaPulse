@@ -1,0 +1,111 @@
+from datetime import UTC, datetime
+from decimal import Decimal
+
+import pandas as pd
+
+from alphapulse.app.backtest.strategies.sma_cross import SMACrossStrategy
+from alphapulse.app.trading import (
+    EventEngine,
+    InMemoryPortfolio,
+    PaperGateway,
+    RiskPreCheck,
+)
+from alphapulse.app.trading.metrics import KernelBacktestMetricsBuilder
+from alphapulse.app.trading.order_service import PaperTradingLoop
+from alphapulse.app.trading.read_model import KernelBacktestResultBuilder
+from alphapulse.app.trading.strategy_runtime import (
+    LegacyStrategySignalAdapter,
+    StrategyPaperRuntime,
+)
+from alphapulse.domain.trading import Account, ExecutionContext, PermissionScope
+
+
+def complete_context() -> ExecutionContext:
+    return ExecutionContext(
+        user_id="u-1",
+        account_id="paper-1",
+        strategy_id="strategy-runtime",
+        run_id="run-1",
+        permission_scope=PermissionScope.TRADING,
+        idempotency_key="idem-run",
+        request_id="run-req",
+    )
+
+
+def initial_account() -> Account:
+    return Account(
+        account_id="paper-1",
+        cash=Decimal("100000.00"),
+        frozen_cash=Decimal("0"),
+        equity=Decimal("100000.00"),
+        realized_pnl=Decimal("0"),
+        unrealized_pnl=Decimal("0"),
+    )
+
+
+def price_frame(symbol: str, base_price: int) -> pd.DataFrame:
+    deltas = [0, -1, -2, -3, -2, -1, 0, 1, 2, 3, 4, 5]
+    close_prices = [base_price + delta for delta in deltas]
+    return pd.DataFrame(
+        {
+            "date": pd.date_range("2026-01-01", periods=len(close_prices), freq="D"),
+            "symbol": [symbol] * len(close_prices),
+            "open": close_prices,
+            "high": [price + 1 for price in close_prices],
+            "low": [price - 1 for price in close_prices],
+            "close": close_prices,
+            "volume": [10000] * len(close_prices),
+        }
+    )
+
+
+def configured_runtime() -> StrategyPaperRuntime:
+    engine = EventEngine(clock=lambda: datetime(2026, 5, 31, 9, 31, tzinfo=UTC))
+    engine.start()
+    portfolio = InMemoryPortfolio(initial_account())
+    loop = PaperTradingLoop(
+        event_engine=engine,
+        portfolio=portfolio,
+        risk=RiskPreCheck(allowed_symbols={"000001"}),
+        gateway=PaperGateway(
+            clock=lambda: datetime(2026, 5, 31, 9, 32, tzinfo=UTC),
+            slippage_rate=Decimal("0"),
+            commission_rate=Decimal("0"),
+            stamp_tax_rate=Decimal("0"),
+            transfer_fee_rate=Decimal("0"),
+        ),
+    )
+    return StrategyPaperRuntime(event_engine=engine, trading_loop=loop, portfolio=portfolio)
+
+
+def run_single_buy_read_model():
+    adapter = LegacyStrategySignalAdapter()
+    intents = adapter.from_single_symbol(
+        strategy=SMACrossStrategy(fast=2, slow=3),
+        symbol="000001",
+        prices=price_frame("000001", 10),
+        context=complete_context(),
+        quantity=100,
+    )
+    runtime_result = configured_runtime().run(intents)
+    return KernelBacktestResultBuilder().build(runtime_result.events)
+
+
+def test_kernel_metrics_summarize_one_buy_strategy_runtime_result() -> None:
+    read_model = run_single_buy_read_model()
+
+    metrics = KernelBacktestMetricsBuilder().build(read_model)
+
+    assert metrics.initial_equity == Decimal("100000.00")
+    assert metrics.final_equity == Decimal("100000.00")
+    assert metrics.total_return == Decimal("0")
+    assert metrics.max_drawdown == Decimal("0")
+    assert metrics.max_drawdown_amount == Decimal("0")
+    assert metrics.trade_count == 1
+    assert metrics.buy_trade_count == 1
+    assert metrics.sell_trade_count == 0
+    assert metrics.total_turnover == Decimal("1100")
+    assert metrics.total_fees == Decimal("0")
+    assert metrics.closed_trade_count == 0
+    assert metrics.closed_trades == ()
+    assert metrics.win_rate is None
