@@ -2,6 +2,11 @@
 
 from alphapulse.app.trading.event_engine import EventEngine
 from alphapulse.app.trading.event_store import JsonlEventStore
+from alphapulse.app.trading.metrics import (
+    ClosedTradeMetric,
+    KernelBacktestMetrics,
+    KernelBacktestMetricsBuilder,
+)
 from alphapulse.app.trading.order_service import (
     DuplicateOrderRequestError,
     PaperTradingLoop,
@@ -29,12 +34,15 @@ from alphapulse.app.trading.strategy_runtime import (
 
 __all__ = [
     "AccountTimelinePoint",
+    "ClosedTradeMetric",
     "DuplicateOrderRequestError",
     "EquityPoint",
     "EventEngine",
     "InMemoryPortfolio",
     "JsonlEventStore",
     "KernelBacktestResult",
+    "KernelBacktestMetrics",
+    "KernelBacktestMetricsBuilder",
     "KernelBacktestResultBuilder",
     "LegacyStrategySignalAdapter",
     "OrderTimelinePoint",

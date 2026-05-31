@@ -7,6 +7,7 @@ from alphapulse.app.backtest.strategies.sma_cross import SMACrossStrategy
 from alphapulse.app.trading import (
     EventEngine,
     InMemoryPortfolio,
+    JsonlEventStore,
     PaperGateway,
     RiskPreCheck,
 )
@@ -97,8 +98,10 @@ def price_frame(symbol: str, base_price: int) -> pd.DataFrame:
     )
 
 
-def configured_runtime() -> StrategyPaperRuntime:
+def configured_runtime(event_log: JsonlEventStore | None = None) -> StrategyPaperRuntime:
     engine = EventEngine(clock=lambda: datetime(2026, 5, 31, 9, 31, tzinfo=UTC))
+    if event_log is not None:
+        engine.register_general(event_log.append)
     engine.start()
     portfolio = InMemoryPortfolio(initial_account())
     loop = PaperTradingLoop(
@@ -116,7 +119,7 @@ def configured_runtime() -> StrategyPaperRuntime:
     return StrategyPaperRuntime(event_engine=engine, trading_loop=loop, portfolio=portfolio)
 
 
-def run_single_buy_read_model():
+def run_single_buy_read_model(event_log: JsonlEventStore | None = None):
     adapter = LegacyStrategySignalAdapter()
     intents = adapter.from_single_symbol(
         strategy=SMACrossStrategy(fast=2, slow=3),
@@ -125,7 +128,7 @@ def run_single_buy_read_model():
         context=complete_context(),
         quantity=100,
     )
-    runtime_result = configured_runtime().run(intents)
+    runtime_result = configured_runtime(event_log=event_log).run(intents)
     return KernelBacktestResultBuilder().build(runtime_result.events)
 
 
@@ -215,3 +218,12 @@ def test_kernel_metrics_calculate_closed_trade_pnl_and_win_rate() -> None:
         Decimal("20"),
         Decimal("-10"),
     ]
+
+
+def test_kernel_metrics_are_same_from_jsonl_replay(tmp_path) -> None:
+    event_log = JsonlEventStore(tmp_path / "strategy-runtime.jsonl")
+    from_memory = run_single_buy_read_model(event_log=event_log)
+    from_replay = KernelBacktestResultBuilder().build(event_log.read_events())
+    builder = KernelBacktestMetricsBuilder()
+
+    assert builder.build(from_replay) == builder.build(from_memory)
