@@ -18,6 +18,10 @@ Design an optimized quantitative trading platform direction for the current Alph
 - [x] Implement Phase 1 Task 3: order state machine
 - [x] Implement Phase 1 Task 4: in-memory event engine
 - [x] Implement Phase 1 Task 5: public imports and scoped quality gates
+- [x] Implement Phase 2 Task 1: minimal paper-trading loop tests
+- [x] Implement Phase 2 Task 2: deterministic Paper Gateway
+- [x] Implement Phase 2 Task 3: risk pre-check, audit event, coordinator, and portfolio state
+- [x] Implement Phase 2 Task 4: public exports, planning docs, and scoped quality gates
 - [ ] Resolve unrelated existing full-suite failures and repository-wide coverage gate
 
 ## Decisions
@@ -35,6 +39,8 @@ Design an optimized quantitative trading platform direction for the current Alph
 - Design spec revised to separate command/event paths, add execution context envelope, define direct Python access rules, define canonical writers, specify deterministic paper matching, and deny Agent/MCP T capability in MVP.
 - Phase 1 implementation plan is scoped to Python kernel contracts only: event schema, execution context, trading-domain models, order state machine, and in-process event engine.
 - Phase 1 scoped trading kernel quality gate is green as of 2026-05-31. Full repository pytest still fails on existing API/storage/strategy tests and global coverage.
+- Phase 2 starts on 2026-05-31 on branch `phase-2-minimal-trading-loop`. Scope is the minimal in-process paper-trading loop only: risk pre-check, audit event, deterministic Paper Gateway, coordinator, portfolio/account update, and end-to-end tests.
+- Phase 2 scoped trading-kernel quality gate is green as of 2026-05-31. The implemented closed loop is `Signal -> OrderRequest -> RiskDecision/AUDIT -> PaperGateway -> ORDER/TRADE -> POSITION/ACCOUNT`.
 
 ## Errors Encountered
 | Error | Attempt | Resolution |

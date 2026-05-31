@@ -37,6 +37,15 @@
 - Existing `python-engine` pytest configuration enforces whole-package coverage by default, so TDD red-green steps should use `--no-cov` for focused tests and reserve full coverage verification for the final quality gate.
 - Phase 1 trading kernel contracts now live under `alphapulse.domain.trading` and `alphapulse.app.trading`; they are not wired into existing backtest, broker, API, Java, or Vue paths.
 - The full Python engine test suite currently has unrelated failures outside Phase 1: FastAPI/Starlette `TestClient` is incompatible with the installed `httpx`, one storage test's monkeypatched DuckDB connection lacks `close()`, one strategy test creates arrays of different lengths, and repository-wide coverage is below the configured 80% threshold.
+- For Phase 2, keep implementation in `alphapulse.app.trading` and consume the existing `alphapulse.domain.trading` models instead of modifying legacy backtest, API, Java, or Vue modules.
+- Phase 2 should add a first-class `AUDIT` event for risk decisions because the current Phase 1 event enum has `RISK_REJECT` but no generic audit event.
+- Existing legacy `CostConfig` defaults are commission `0.0003`, stamp tax `0.001`, transfer fee `0.00002`, and slippage `0.001`. Phase 2 mirrors these defaults in Decimal constants to avoid pulling the legacy float/Pydantic module into the scoped MyPy gate.
+- Phase 2 maps transfer fee into the `Trade.commission` field and sell-side stamp tax into `Trade.tax` because the Phase 1 `Trade` model intentionally has only `commission` and `tax` fee fields.
+- Existing broker/backtest abstractions remain legacy-shaped (`float`, dicts, Pandas timestamps, strategy signals as integers), so the Phase 2 closed loop is a new app-layer adapter around Phase 1 trading-domain models rather than a modification of those legacy paths.
+- Paper buy risk must check estimated cash required after deterministic slippage, commission, and transfer fee, not only raw notional. Otherwise default fees can produce a negative paper cash balance after risk approval.
+- Limit-order slippage must not execute through the limit price. The paper gateway clamps buy prices to at most the limit and sell prices to at least the limit after applying deterministic slippage.
+- Paper gateway matching requires `order_request.symbol == next_bar.symbol`; otherwise a valid-looking trade could corrupt the wrong portfolio position.
+- If `PaperTradingLoop` generates a fallback request id, it must propagate that id into the `ExecutionContext` used by the command event, not only into `OrderRequest.request_id`, because `EventEngine` validates command context before publishing.
 
 ## Open Questions
 - Whether MVP should support simulated trading only first, or also include a live brokerage gateway behind strict paper/live separation.

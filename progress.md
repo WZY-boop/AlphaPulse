@@ -43,3 +43,17 @@
   - `python -m mypy src/alphapulse/domain/trading src/alphapulse/app/trading` -> passed
   - `python -m black --check src/alphapulse/domain/trading src/alphapulse/app/trading tests/unit/trading` -> `14 files would be left unchanged`
 - Full `python -m pytest` was attempted after installing missing local dependencies. It remains blocked by pre-existing non-Phase-1 failures in API/storage/strategy tests and the repository-wide coverage threshold, not by the new trading kernel tests.
+- Created branch `phase-2-minimal-trading-loop` for Phase 2 work.
+- Wrote Phase 2 implementation plan at `docs/superpowers/plans/2026-05-31-alphapulse-phase-2-minimal-trading-loop.md`.
+- Phase 2 will use scoped trading-kernel gates first; full-suite failures remain tracked as unrelated baseline debt.
+- Wrote failing Phase 2 tests for the deterministic Paper Gateway and minimal signal-to-account trading loop; both initially failed on missing app-layer services.
+- Implemented `PaperGateway`, `RiskPreCheck`, `InMemoryPortfolio`, and `PaperTradingLoop` under `python-engine/src/alphapulse/app/trading`.
+- Added `EventType.AUDIT` and public exports for the Phase 2 app services.
+- Phase 2 scoped verification passed:
+  - `python -m pytest tests/unit/trading -q --no-cov` -> `35 passed`
+  - `python -m ruff check --no-cache src/alphapulse/domain/trading src/alphapulse/app/trading tests/unit/trading` -> passed
+  - `python -m mypy src/alphapulse/domain/trading src/alphapulse/app/trading` -> passed
+  - `python -m black --check src/alphapulse/domain/trading src/alphapulse/app/trading tests/unit/trading` -> passed
+- Added a regression test proving buy-side risk checks include execution fees before gateway submission; this prevents paper accounts from going negative under the default cost model.
+- Code review found and fixes were added for non-zero-slippage limit protection, mismatched order/bar symbols, and generated request-id propagation into command event context.
+- Targeted re-review confirmed the prior P1/P2 findings are resolved and found no new blocking issues.

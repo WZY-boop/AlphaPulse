@@ -1,4 +1,13 @@
-from alphapulse.app.trading import EventEngine
+from alphapulse.app.trading import (
+    EventEngine,
+    InMemoryPortfolio,
+    PaperExecution,
+    PaperGateway,
+    PaperTradingLoop,
+    PaperTradingResult,
+    PortfolioSnapshot,
+    RiskPreCheck,
+)
 from alphapulse.domain.trading import (
     Account,
     Bar,
@@ -28,6 +37,7 @@ def test_phase_1_public_imports_are_available() -> None:
         Bar,
         Event,
         EventEngine,
+        InMemoryPortfolio,
         EventType,
         ExecutionContext,
         Instrument,
@@ -37,8 +47,14 @@ def test_phase_1_public_imports_are_available() -> None:
         OrderStatus,
         OrderType,
         PermissionScope,
+        PaperExecution,
+        PaperGateway,
+        PaperTradingLoop,
+        PaperTradingResult,
         Position,
+        PortfolioSnapshot,
         RiskDecision,
+        RiskPreCheck,
         Signal,
         Tick,
         Trade,
