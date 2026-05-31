@@ -4,7 +4,6 @@ from collections import defaultdict, deque
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
-from typing import Deque
 
 from alphapulse.app.trading.read_model import KernelBacktestResult
 from alphapulse.domain.trading.enums import OrderSide
@@ -67,7 +66,7 @@ class KernelBacktestMetricsBuilder:
 
         buy_trade_count = sum(1 for trade in trades if trade.side is OrderSide.BUY)
         sell_trade_count = sum(1 for trade in trades if trade.side is OrderSide.SELL)
-        total_turnover = sum((trade.turnover for trade in trades), ZERO)
+        total_turnover = sum((_trade_turnover(trade) for trade in trades), ZERO)
         total_fees = sum((trade.commission + trade.tax for trade in trades), ZERO)
         closed_trades = _closed_trades(trades)
         winning_trade_count = sum(1 for trade in closed_trades if trade.realized_pnl > ZERO)
@@ -163,7 +162,7 @@ def _max_drawdown(
 
 
 def _closed_trades(trades: tuple[Trade, ...]) -> tuple[ClosedTradeMetric, ...]:
-    open_lots: defaultdict[str, Deque[_OpenLot]] = defaultdict(deque)
+    open_lots: defaultdict[str, deque[_OpenLot]] = defaultdict(deque)
     closed: list[ClosedTradeMetric] = []
 
     for trade in trades:
@@ -171,7 +170,8 @@ def _closed_trades(trades: tuple[Trade, ...]) -> tuple[ClosedTradeMetric, ...]:
             open_lots[trade.symbol].append(
                 _OpenLot(
                     quantity=trade.quantity,
-                    unit_cost=(trade.turnover + trade.commission + trade.tax) / trade.quantity,
+                    unit_cost=(_trade_turnover(trade) + trade.commission + trade.tax)
+                    / trade.quantity,
                 )
             )
             continue
@@ -183,7 +183,7 @@ def _closed_trades(trades: tuple[Trade, ...]) -> tuple[ClosedTradeMetric, ...]:
         matched_quantity = 0
         entry_cost = ZERO
         exit_proceeds = ZERO
-        unit_proceeds = (trade.turnover - trade.commission - trade.tax) / trade.quantity
+        unit_proceeds = (_trade_turnover(trade) - trade.commission - trade.tax) / trade.quantity
         lots = open_lots[trade.symbol]
 
         while remaining_quantity > 0 and lots:
@@ -222,3 +222,7 @@ def _profit_factor(gross_profit: Decimal, gross_loss: Decimal) -> Decimal | None
     if gross_loss == ZERO:
         return None
     return gross_profit / gross_loss
+
+
+def _trade_turnover(trade: Trade) -> Decimal:
+    return trade.price * trade.quantity

@@ -190,10 +190,7 @@ def test_kernel_metrics_calculate_closed_trade_pnl_and_win_rate() -> None:
     )
     read_model = KernelBacktestResult(
         orders=(),
-        trades=tuple(
-            TradeTimelinePoint(timestamp=item.traded_at, trade=item)
-            for item in trades
-        ),
+        trades=tuple(TradeTimelinePoint(timestamp=item.traded_at, trade=item) for item in trades),
         position_timeline=(),
         account_timeline=(),
         equity_curve=(),
