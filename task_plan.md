@@ -31,7 +31,12 @@ Design an optimized quantitative trading platform direction for the current Alph
 - [x] Implement Strategy Runtime Read Model Task 1: in-memory runtime result builder
 - [x] Implement Strategy Runtime Read Model Task 2: JSONL replay and portfolio result coverage
 - [x] Implement Strategy Runtime Read Model Task 3: public exports, planning docs, and scoped quality gates
-- [ ] Choose next phase after Strategy Runtime Read Model
+- [x] Choose next phase after Strategy Runtime Read Model
+- [x] Implement Phase 4 Task 1: kernel metrics summary
+- [x] Implement Phase 4 Task 2: equity return and drawdown metrics
+- [x] Implement Phase 4 Task 3: FIFO closed-trade PnL metrics
+- [x] Implement Phase 4 Task 4: JSONL replay parity and public exports
+- [x] Implement Phase 4 Task 5: scoped quality gates
 - [ ] Resolve unrelated existing full-suite failures and repository-wide coverage gate
 
 ## Decisions
@@ -63,6 +68,9 @@ Design an optimized quantitative trading platform direction for the current Alph
 - Strategy Runtime Read Model scoped trading-kernel quality gate is green as of 2026-05-31 with `45 passed` trading tests.
 - As of the latest sync on 2026-05-31, the repository is on `main` with a clean working tree and latest commit `f84f33e feat: add strategy runtime read model`.
 - Recommended next product slice is a read-side summary metrics layer over `KernelBacktestResult` before adding API/UI exposure. This keeps the trading kernel closed and turns canonical events into useful decision outputs.
+- Phase 4 starts on 2026-05-31 on branch `codex/phase-4-kernel-metrics`. Scope is read-side metrics only: `KernelBacktestResult -> KernelBacktestMetrics`.
+- Phase 4 metrics include initial/final equity, total return, max drawdown, trade counts, turnover, fees, long-only FIFO closed-trade PnL, win rate, gross profit/loss, net profit, and profit factor. Sharpe, annualized return, API/UI exposure, and legacy result conversion remain excluded.
+- Phase 4 scoped trading-kernel quality gate is green as of 2026-05-31 with `49 passed` trading tests.
 
 ## Errors Encountered
 | Error | Attempt | Resolution |

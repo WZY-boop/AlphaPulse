@@ -92,3 +92,14 @@
   - `python -m mypy --cache-dir .mypy_cache_trading src/alphapulse/domain/trading src/alphapulse/app/trading` -> passed
   - `python -m black --check src/alphapulse/domain/trading src/alphapulse/app/trading tests/unit/trading` -> passed
 - Resumed planning after read-model merge. Confirmed `main` is clean, latest commit is `f84f33e feat: add strategy runtime read model`, and the next-phase decision is still open.
+- Committed planning sync on `main` as `4cbd5b1 docs: sync phase 4 planning context`.
+- Created branch `codex/phase-4-kernel-metrics` for Phase 4 read-side metrics work.
+- Wrote Phase 4 implementation plan at `docs/superpowers/plans/2026-05-31-alphapulse-phase-4-kernel-metrics.md`.
+- Wrote failing metrics tests for one-buy summary metrics, equity drawdown, FIFO closed-trade PnL, JSONL replay parity, and public imports.
+- Implemented `ClosedTradeMetric`, `KernelBacktestMetrics`, and `KernelBacktestMetricsBuilder` in `python-engine/src/alphapulse/app/trading/metrics.py`.
+- Exported metrics types through `alphapulse.app.trading`.
+- Phase 4 scoped verification passed:
+  - `python -m pytest tests/unit/trading -q --no-cov` -> `49 passed`
+  - `python -m ruff check --no-cache src/alphapulse/domain/trading src/alphapulse/app/trading tests/unit/trading` -> passed
+  - `python -m mypy --cache-dir .mypy_cache_trading src/alphapulse/domain/trading src/alphapulse/app/trading` -> passed
+  - `python -m black --check src/alphapulse/domain/trading src/alphapulse/app/trading tests/unit/trading` -> passed

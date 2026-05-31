@@ -60,6 +60,9 @@
 - `KernelBacktestResult` currently exposes timelines and final state but does not calculate legacy metrics. Metric calculation should be a later read-side layer over `equity_curve` and `trades`.
 - Final positions should be derived from the latest `POSITION` event per symbol, while final account should be the latest `ACCOUNT` event. This keeps replay deterministic without re-running risk or gateway logic.
 - The safest next phase is a summary metrics/read-side analytics layer on top of `KernelBacktestResult`: total return, max drawdown, trade count, win rate, average win/loss, turnover, and an extensible hook for Sharpe-like metrics once the benchmark/frequency contract is explicit.
+- Phase 4 metrics should remain read-side only. `KernelBacktestMetricsBuilder` consumes `KernelBacktestResult` and does not subscribe to events, replay logs, risk decisions, or gateway state directly.
+- Closed-trade metrics are intentionally long-only FIFO by symbol because the current trading domain does not model short positions. Unmatched sell quantity is ignored for PnL because the paper kernel should not produce short sales.
+- MyPy treats Pydantic `computed_field` values such as `Trade.turnover` as callable-like in this project, so metrics code computes turnover directly from `trade.price * trade.quantity`.
 
 ## Open Questions
 - Whether MVP should support simulated trading only first, or also include a live brokerage gateway behind strict paper/live separation.
