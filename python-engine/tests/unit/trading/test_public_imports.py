@@ -1,12 +1,16 @@
 from alphapulse.app.trading import (
+    DuplicateOrderRequestError,
     EventEngine,
     InMemoryPortfolio,
+    JsonlEventStore,
     PaperExecution,
     PaperGateway,
     PaperTradingLoop,
     PaperTradingResult,
+    PortfolioRecovery,
     PortfolioSnapshot,
     RiskPreCheck,
+    recover_processed_request_ids,
 )
 from alphapulse.domain.trading import (
     Account,
@@ -37,7 +41,9 @@ def test_phase_1_public_imports_are_available() -> None:
         Bar,
         Event,
         EventEngine,
+        DuplicateOrderRequestError,
         InMemoryPortfolio,
+        JsonlEventStore,
         EventType,
         ExecutionContext,
         Instrument,
@@ -52,6 +58,7 @@ def test_phase_1_public_imports_are_available() -> None:
         PaperTradingLoop,
         PaperTradingResult,
         Position,
+        PortfolioRecovery,
         PortfolioSnapshot,
         RiskDecision,
         RiskPreCheck,
@@ -59,6 +66,7 @@ def test_phase_1_public_imports_are_available() -> None:
         Tick,
         Trade,
         can_transition,
+        recover_processed_request_ids,
         transition_order,
     ]
 

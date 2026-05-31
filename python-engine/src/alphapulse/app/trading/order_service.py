@@ -26,6 +26,12 @@ from alphapulse.domain.trading.models import (
 Clock = Callable[[], datetime]
 
 
+class DuplicateOrderRequestError(ValueError):
+    def __init__(self, request_id: str) -> None:
+        self.request_id = request_id
+        super().__init__(f"duplicate order request id: {request_id}")
+
+
 @dataclass(frozen=True)
 class PaperTradingResult:
     order_request: OrderRequest
@@ -47,12 +53,14 @@ class PaperTradingLoop:
         risk: RiskPreCheck,
         gateway: PaperGateway,
         clock: Clock | None = None,
+        processed_request_ids: set[str] | None = None,
     ) -> None:
         self._event_engine = event_engine
         self._portfolio = portfolio
         self._risk = risk
         self._gateway = gateway
         self._clock = clock or (lambda: datetime.now(UTC))
+        self._processed_request_ids = set(processed_request_ids or set())
 
     def submit_signal(
         self,
@@ -64,6 +72,9 @@ class PaperTradingLoop:
         price: Decimal | None = None,
     ) -> PaperTradingResult:
         request_id = signal.context.request_id or f"order-request-{signal.signal_id}"
+        if request_id in self._processed_request_ids:
+            raise DuplicateOrderRequestError(request_id)
+
         context = signal.context
         if context.request_id != request_id:
             context = context.model_copy(update={"request_id": request_id})
@@ -93,6 +104,7 @@ class PaperTradingLoop:
             context=context,
             payload={"order_request": order_request},
         )
+        self._processed_request_ids.add(request_id)
 
         risk_decision = self._risk.evaluate(
             order_request,

@@ -57,3 +57,14 @@
 - Added a regression test proving buy-side risk checks include execution fees before gateway submission; this prevents paper accounts from going negative under the default cost model.
 - Code review found and fixes were added for non-zero-slippage limit protection, mismatched order/bar symbols, and generated request-id propagation into command event context.
 - Targeted re-review confirmed the prior P1/P2 findings are resolved and found no new blocking issues.
+- Created branch `codex/phase-3-jsonl-audit-recovery` for Phase 3 work.
+- User selected the recommended local append-only JSONL event log path for Phase 3 persistence.
+- Wrote Phase 3 implementation plan at `docs/superpowers/plans/2026-05-31-alphapulse-phase-3-jsonl-audit-recovery.md`.
+- Wrote failing Phase 3 tests for JSONL durable append/readback, typed event payload restoration, portfolio replay, duplicate trade replay protection, and recovered request-id duplicate handling.
+- Implemented `JsonlEventStore`, `PortfolioRecovery`, and `recover_processed_request_ids` under `python-engine/src/alphapulse/app/trading`.
+- Added `DuplicateOrderRequestError` and optional recovered `processed_request_ids` seeding to `PaperTradingLoop`.
+- Phase 3 scoped verification passed:
+  - `python -m pytest tests/unit/trading -q --no-cov` -> `40 passed`
+  - `python -m ruff check --no-cache src/alphapulse/domain/trading src/alphapulse/app/trading tests/unit/trading` -> passed
+  - `python -m mypy src/alphapulse/domain/trading src/alphapulse/app/trading` -> passed
+  - `python -m black --check src/alphapulse/domain/trading src/alphapulse/app/trading tests/unit/trading` -> passed

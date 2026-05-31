@@ -22,6 +22,9 @@ Design an optimized quantitative trading platform direction for the current Alph
 - [x] Implement Phase 2 Task 2: deterministic Paper Gateway
 - [x] Implement Phase 2 Task 3: risk pre-check, audit event, coordinator, and portfolio state
 - [x] Implement Phase 2 Task 4: public exports, planning docs, and scoped quality gates
+- [x] Implement Phase 3 Task 1: append-only JSONL event store
+- [x] Implement Phase 3 Task 2: portfolio replay and request-id recovery
+- [x] Implement Phase 3 Task 3: duplicate request-id guard, public exports, docs, and scoped quality gates
 - [ ] Resolve unrelated existing full-suite failures and repository-wide coverage gate
 
 ## Decisions
@@ -41,6 +44,10 @@ Design an optimized quantitative trading platform direction for the current Alph
 - Phase 1 scoped trading kernel quality gate is green as of 2026-05-31. Full repository pytest still fails on existing API/storage/strategy tests and global coverage.
 - Phase 2 starts on 2026-05-31 on branch `phase-2-minimal-trading-loop`. Scope is the minimal in-process paper-trading loop only: risk pre-check, audit event, deterministic Paper Gateway, coordinator, portfolio/account update, and end-to-end tests.
 - Phase 2 scoped trading-kernel quality gate is green as of 2026-05-31. The implemented closed loop is `Signal -> OrderRequest -> RiskDecision/AUDIT -> PaperGateway -> ORDER/TRADE -> POSITION/ACCOUNT`.
+- Phase 3 starts on 2026-05-31 on branch `codex/phase-3-jsonl-audit-recovery`. Scope is local append-only JSONL event persistence plus replay/recovery only; no database, API, Java, Vue, or distributed event bus is introduced.
+- Phase 3 persists the existing event stream through an `EventEngine` general handler and recovers portfolio state by replaying unique `TRADE` events from a known initial account.
+- Phase 3 treats `request_id` as the first idempotency boundary: persisted `ORDER_REQUEST` events can seed a recovered `PaperTradingLoop`, and duplicates fail before publishing a second command.
+- Phase 3 scoped trading-kernel quality gate is green as of 2026-05-31. The durable path is `Event -> JsonlEventStore -> read_events -> PortfolioRecovery`.
 
 ## Errors Encountered
 | Error | Attempt | Resolution |

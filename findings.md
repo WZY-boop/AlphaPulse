@@ -5,6 +5,7 @@
 - Current project appears to already target a distributed stock quantitative analysis system with Java services, Python quant engine, Vue frontend, Docker deployment, observability, and tests.
 - Existing docs include architecture, API, deployment, Docker deployment, testing, load testing, data partitioning, backup, CI/CD, robustness, and code review notes.
 - Current folder is not a Git repository, so local git history/status is unavailable from this workspace.
+- Historical note: the workspace now has local git history and Phase 2 is committed on `main`; the earlier no-git finding reflects the initial planning session state.
 - Python engine dependencies and structure confirm FastAPI, Pandas, NumPy, AkShare, DuckDB, Parquet, Redis, Pydantic, observability, pytest, Ruff, Black, MyPy, and Ports & Adapters modules.
 - Java backend already includes Spring Boot, JPA, Redis, JWT, OpenFeign, Consul discovery, load balancer, Resilience4j, Micrometer/Prometheus, tracing, Bucket4j, SpotBugs, Checkstyle, and JaCoCo.
 - API gateway already exists with Spring Cloud Gateway, JWT filter, request logging, Redis/Bucket4j rate limiting, Consul, load balancing, and Prometheus/tracing dependencies.
@@ -46,6 +47,11 @@
 - Limit-order slippage must not execute through the limit price. The paper gateway clamps buy prices to at most the limit and sell prices to at least the limit after applying deterministic slippage.
 - Paper gateway matching requires `order_request.symbol == next_bar.symbol`; otherwise a valid-looking trade could corrupt the wrong portfolio position.
 - If `PaperTradingLoop` generates a fallback request id, it must propagate that id into the `ExecutionContext` used by the command event, not only into `OrderRequest.request_id`, because `EventEngine` validates command context before publishing.
+- Phase 3 intentionally uses local append-only JSONL before SQLite/DuckDB so the trading kernel gains durable evidence and replay without migrations, query indexes, or a new transactional dependency.
+- `JsonlEventStore` works as an `EventEngine` general handler, so Phase 3 persistence follows the existing event stream and does not change domain models or gateway execution rules.
+- JSONL readback restores known typed payload models such as `OrderRequest`, `Trade`, `Position`, and `Account`; unknown audit metadata remains raw JSON-compatible data.
+- Portfolio recovery currently rebuilds from unique `TRADE` events and a known initial account. `POSITION` and `ACCOUNT` events remain audit/read-model evidence rather than the source of replay truth.
+- Recovered `ORDER_REQUEST` events define the first idempotency boundary: seed `PaperTradingLoop` with persisted request ids to reject duplicate retries before a second command event is published.
 
 ## Open Questions
 - Whether MVP should support simulated trading only first, or also include a live brokerage gateway behind strict paper/live separation.
