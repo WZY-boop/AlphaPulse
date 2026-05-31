@@ -12,7 +12,11 @@ from alphapulse.app.trading import (
 )
 from alphapulse.app.trading.metrics import KernelBacktestMetricsBuilder
 from alphapulse.app.trading.order_service import PaperTradingLoop
-from alphapulse.app.trading.read_model import KernelBacktestResultBuilder
+from alphapulse.app.trading.read_model import (
+    EquityPoint,
+    KernelBacktestResult,
+    KernelBacktestResultBuilder,
+)
 from alphapulse.app.trading.strategy_runtime import (
     LegacyStrategySignalAdapter,
     StrategyPaperRuntime,
@@ -38,6 +42,17 @@ def initial_account() -> Account:
         cash=Decimal("100000.00"),
         frozen_cash=Decimal("0"),
         equity=Decimal("100000.00"),
+        realized_pnl=Decimal("0"),
+        unrealized_pnl=Decimal("0"),
+    )
+
+
+def account_with_equity(equity: Decimal) -> Account:
+    return Account(
+        account_id="paper-1",
+        cash=equity,
+        frozen_cash=Decimal("0"),
+        equity=equity,
         realized_pnl=Decimal("0"),
         unrealized_pnl=Decimal("0"),
     )
@@ -109,3 +124,32 @@ def test_kernel_metrics_summarize_one_buy_strategy_runtime_result() -> None:
     assert metrics.closed_trade_count == 0
     assert metrics.closed_trades == ()
     assert metrics.win_rate is None
+
+
+def test_kernel_metrics_calculate_total_return_and_max_drawdown() -> None:
+    equities = [Decimal("100"), Decimal("90"), Decimal("120"), Decimal("84"), Decimal("126")]
+    read_model = KernelBacktestResult(
+        orders=(),
+        trades=(),
+        position_timeline=(),
+        account_timeline=(),
+        equity_curve=tuple(
+            EquityPoint(
+                timestamp=datetime(2026, 1, index + 1, tzinfo=UTC),
+                equity=equity,
+            )
+            for index, equity in enumerate(equities)
+        ),
+        final_account=account_with_equity(Decimal("126")),
+        final_positions=(),
+    )
+
+    metrics = KernelBacktestMetricsBuilder().build(
+        read_model,
+        initial_equity=Decimal("100"),
+    )
+
+    assert metrics.final_equity == Decimal("126")
+    assert metrics.total_return == Decimal("0.26")
+    assert metrics.max_drawdown == Decimal("0.30")
+    assert metrics.max_drawdown_amount == Decimal("36")

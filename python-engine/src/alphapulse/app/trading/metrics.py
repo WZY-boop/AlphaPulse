@@ -61,12 +61,14 @@ class KernelBacktestMetricsBuilder:
         total_turnover = sum((trade.turnover for trade in trades), ZERO)
         total_fees = sum((trade.commission + trade.tax for trade in trades), ZERO)
 
+        max_drawdown, max_drawdown_amount = _max_drawdown(result, initial)
+
         return KernelBacktestMetrics(
             initial_equity=initial,
             final_equity=final,
             total_return=_total_return(initial, final),
-            max_drawdown=ZERO if initial is not None else None,
-            max_drawdown_amount=ZERO if initial is not None else None,
+            max_drawdown=max_drawdown,
+            max_drawdown_amount=max_drawdown_amount,
             trade_count=len(trades),
             buy_trade_count=buy_trade_count,
             sell_trade_count=sell_trade_count,
@@ -112,3 +114,29 @@ def _total_return(initial_equity: Decimal | None, final_equity: Decimal | None) 
     if initial_equity is None or final_equity is None or initial_equity == ZERO:
         return None
     return (final_equity - initial_equity) / initial_equity
+
+
+def _max_drawdown(
+    result: KernelBacktestResult,
+    initial_equity: Decimal | None,
+) -> tuple[Decimal | None, Decimal | None]:
+    values = [point.equity for point in result.equity_curve]
+    if initial_equity is not None:
+        values.insert(0, initial_equity)
+    if not values:
+        return None, None
+
+    peak = values[0]
+    max_amount = ZERO
+    max_ratio = ZERO
+
+    for equity in values:
+        if equity > peak:
+            peak = equity
+            continue
+        amount = peak - equity
+        if amount > max_amount:
+            max_amount = amount
+            max_ratio = amount / peak if peak != ZERO else ZERO
+
+    return max_ratio, max_amount
