@@ -16,12 +16,13 @@ from alphapulse.app.trading.read_model import (
     EquityPoint,
     KernelBacktestResult,
     KernelBacktestResultBuilder,
+    TradeTimelinePoint,
 )
 from alphapulse.app.trading.strategy_runtime import (
     LegacyStrategySignalAdapter,
     StrategyPaperRuntime,
 )
-from alphapulse.domain.trading import Account, ExecutionContext, PermissionScope
+from alphapulse.domain.trading import Account, ExecutionContext, OrderSide, PermissionScope, Trade
 
 
 def complete_context() -> ExecutionContext:
@@ -55,6 +56,28 @@ def account_with_equity(equity: Decimal) -> Account:
         equity=equity,
         realized_pnl=Decimal("0"),
         unrealized_pnl=Decimal("0"),
+    )
+
+
+def trade(
+    *,
+    trade_id: str,
+    side: OrderSide,
+    price: str,
+    quantity: int = 10,
+    day: int,
+) -> Trade:
+    return Trade(
+        trade_id=trade_id,
+        order_id=f"order-{trade_id}",
+        symbol="000001",
+        side=side,
+        price=Decimal(price),
+        quantity=quantity,
+        traded_at=datetime(2026, 1, day, 9, 32, tzinfo=UTC),
+        commission=Decimal("0"),
+        tax=Decimal("0"),
+        context=complete_context(),
     )
 
 
@@ -153,3 +176,42 @@ def test_kernel_metrics_calculate_total_return_and_max_drawdown() -> None:
     assert metrics.total_return == Decimal("0.26")
     assert metrics.max_drawdown == Decimal("0.30")
     assert metrics.max_drawdown_amount == Decimal("36")
+
+
+def test_kernel_metrics_calculate_closed_trade_pnl_and_win_rate() -> None:
+    trades = (
+        trade(trade_id="buy-win", side=OrderSide.BUY, price="10", day=1),
+        trade(trade_id="sell-win", side=OrderSide.SELL, price="12", day=2),
+        trade(trade_id="buy-loss", side=OrderSide.BUY, price="15", day=3),
+        trade(trade_id="sell-loss", side=OrderSide.SELL, price="14", day=4),
+    )
+    read_model = KernelBacktestResult(
+        orders=(),
+        trades=tuple(
+            TradeTimelinePoint(timestamp=item.traded_at, trade=item)
+            for item in trades
+        ),
+        position_timeline=(),
+        account_timeline=(),
+        equity_curve=(),
+        final_account=account_with_equity(Decimal("110")),
+        final_positions=(),
+    )
+
+    metrics = KernelBacktestMetricsBuilder().build(
+        read_model,
+        initial_equity=Decimal("100"),
+    )
+
+    assert metrics.closed_trade_count == 2
+    assert metrics.winning_trade_count == 1
+    assert metrics.losing_trade_count == 1
+    assert metrics.win_rate == Decimal("0.5")
+    assert metrics.gross_profit == Decimal("20")
+    assert metrics.gross_loss == Decimal("10")
+    assert metrics.net_profit == Decimal("10")
+    assert metrics.profit_factor == Decimal("2")
+    assert [closed.realized_pnl for closed in metrics.closed_trades] == [
+        Decimal("20"),
+        Decimal("-10"),
+    ]

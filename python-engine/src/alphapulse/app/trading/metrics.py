@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+from collections import defaultdict, deque
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
+from typing import Deque
 
 from alphapulse.app.trading.read_model import KernelBacktestResult
 from alphapulse.domain.trading.enums import OrderSide
+from alphapulse.domain.trading.models import Trade
 
 ZERO = Decimal("0")
 
@@ -43,6 +46,12 @@ class KernelBacktestMetrics:
     closed_trades: tuple[ClosedTradeMetric, ...]
 
 
+@dataclass
+class _OpenLot:
+    quantity: int
+    unit_cost: Decimal
+
+
 class KernelBacktestMetricsBuilder:
     """Builds deterministic read-side metrics from a kernel backtest result."""
 
@@ -60,6 +69,17 @@ class KernelBacktestMetricsBuilder:
         sell_trade_count = sum(1 for trade in trades if trade.side is OrderSide.SELL)
         total_turnover = sum((trade.turnover for trade in trades), ZERO)
         total_fees = sum((trade.commission + trade.tax for trade in trades), ZERO)
+        closed_trades = _closed_trades(trades)
+        winning_trade_count = sum(1 for trade in closed_trades if trade.realized_pnl > ZERO)
+        losing_trade_count = sum(1 for trade in closed_trades if trade.realized_pnl < ZERO)
+        gross_profit = sum(
+            (trade.realized_pnl for trade in closed_trades if trade.realized_pnl > ZERO),
+            ZERO,
+        )
+        gross_loss = sum(
+            (-trade.realized_pnl for trade in closed_trades if trade.realized_pnl < ZERO),
+            ZERO,
+        )
 
         max_drawdown, max_drawdown_amount = _max_drawdown(result, initial)
 
@@ -72,17 +92,17 @@ class KernelBacktestMetricsBuilder:
             trade_count=len(trades),
             buy_trade_count=buy_trade_count,
             sell_trade_count=sell_trade_count,
-            closed_trade_count=0,
-            winning_trade_count=0,
-            losing_trade_count=0,
-            win_rate=None,
-            gross_profit=ZERO,
-            gross_loss=ZERO,
-            net_profit=ZERO,
-            profit_factor=None,
+            closed_trade_count=len(closed_trades),
+            winning_trade_count=winning_trade_count,
+            losing_trade_count=losing_trade_count,
+            win_rate=_win_rate(winning_trade_count, len(closed_trades)),
+            gross_profit=gross_profit,
+            gross_loss=gross_loss,
+            net_profit=gross_profit - gross_loss,
+            profit_factor=_profit_factor(gross_profit, gross_loss),
             total_turnover=total_turnover,
             total_fees=total_fees,
-            closed_trades=(),
+            closed_trades=closed_trades,
         )
 
 
@@ -140,3 +160,65 @@ def _max_drawdown(
             max_ratio = amount / peak if peak != ZERO else ZERO
 
     return max_ratio, max_amount
+
+
+def _closed_trades(trades: tuple[Trade, ...]) -> tuple[ClosedTradeMetric, ...]:
+    open_lots: defaultdict[str, Deque[_OpenLot]] = defaultdict(deque)
+    closed: list[ClosedTradeMetric] = []
+
+    for trade in trades:
+        if trade.side is OrderSide.BUY:
+            open_lots[trade.symbol].append(
+                _OpenLot(
+                    quantity=trade.quantity,
+                    unit_cost=(trade.turnover + trade.commission + trade.tax) / trade.quantity,
+                )
+            )
+            continue
+
+        if trade.side is not OrderSide.SELL:
+            continue
+
+        remaining_quantity = trade.quantity
+        matched_quantity = 0
+        entry_cost = ZERO
+        exit_proceeds = ZERO
+        unit_proceeds = (trade.turnover - trade.commission - trade.tax) / trade.quantity
+        lots = open_lots[trade.symbol]
+
+        while remaining_quantity > 0 and lots:
+            lot = lots[0]
+            matched = min(remaining_quantity, lot.quantity)
+            entry_cost += lot.unit_cost * matched
+            exit_proceeds += unit_proceeds * matched
+            lot.quantity -= matched
+            remaining_quantity -= matched
+            matched_quantity += matched
+            if lot.quantity == 0:
+                lots.popleft()
+
+        if matched_quantity > 0:
+            closed.append(
+                ClosedTradeMetric(
+                    symbol=trade.symbol,
+                    closed_at=trade.traded_at,
+                    quantity=matched_quantity,
+                    entry_cost=entry_cost,
+                    exit_proceeds=exit_proceeds,
+                    realized_pnl=exit_proceeds - entry_cost,
+                )
+            )
+
+    return tuple(closed)
+
+
+def _win_rate(winning_trade_count: int, closed_trade_count: int) -> Decimal | None:
+    if closed_trade_count == 0:
+        return None
+    return Decimal(winning_trade_count) / Decimal(closed_trade_count)
+
+
+def _profit_factor(gross_profit: Decimal, gross_loss: Decimal) -> Decimal | None:
+    if gross_loss == ZERO:
+        return None
+    return gross_profit / gross_loss
