@@ -66,6 +66,7 @@ dist-ssr/
 .idea/
 .vscode/
 .serena/
+.codegraph/
 *.swp
 *.swo
 *~
