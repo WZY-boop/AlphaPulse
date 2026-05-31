@@ -1,7 +1,8 @@
 from datetime import UTC, datetime
 from decimal import Decimal
+from pathlib import Path
 
-import pandas as pd
+import pandas as pd  # type: ignore[import-untyped]
 
 from alphapulse.app.backtest.strategies.sma_cross import SMACrossStrategy
 from alphapulse.app.trading import (
@@ -119,7 +120,7 @@ def configured_runtime(event_log: JsonlEventStore | None = None) -> StrategyPape
     return StrategyPaperRuntime(event_engine=engine, trading_loop=loop, portfolio=portfolio)
 
 
-def run_single_buy_read_model(event_log: JsonlEventStore | None = None):
+def run_single_buy_read_model(event_log: JsonlEventStore | None = None) -> KernelBacktestResult:
     adapter = LegacyStrategySignalAdapter()
     intents = adapter.from_single_symbol(
         strategy=SMACrossStrategy(fast=2, slow=3),
@@ -217,7 +218,7 @@ def test_kernel_metrics_calculate_closed_trade_pnl_and_win_rate() -> None:
     ]
 
 
-def test_kernel_metrics_are_same_from_jsonl_replay(tmp_path) -> None:
+def test_kernel_metrics_are_same_from_jsonl_replay(tmp_path: Path) -> None:
     event_log = JsonlEventStore(tmp_path / "strategy-runtime.jsonl")
     from_memory = run_single_buy_read_model(event_log=event_log)
     from_replay = KernelBacktestResultBuilder().build(event_log.read_events())
