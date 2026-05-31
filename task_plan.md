@@ -28,6 +28,9 @@ Design an optimized quantitative trading platform direction for the current Alph
 - [x] Implement Strategy Runtime Task 1: single-symbol SMA adapter to trading kernel
 - [x] Implement Strategy Runtime Task 2: portfolio strategy adapter to trading kernel
 - [x] Implement Strategy Runtime Task 3: public exports, planning docs, and scoped quality gates
+- [x] Implement Strategy Runtime Read Model Task 1: in-memory runtime result builder
+- [x] Implement Strategy Runtime Read Model Task 2: JSONL replay and portfolio result coverage
+- [x] Implement Strategy Runtime Read Model Task 3: public exports, planning docs, and scoped quality gates
 - [ ] Resolve unrelated existing full-suite failures and repository-wide coverage gate
 
 ## Decisions
@@ -54,6 +57,9 @@ Design an optimized quantitative trading platform direction for the current Alph
 - Unified Strategy Runtime starts on 2026-05-31 on branch `codex/unified-strategy-runtime`. Scope is adapter-first strategy execution only: existing SMA/portfolio `generate_signals` output is converted into typed trading `Signal` intents and submitted through `PaperTradingLoop`.
 - Unified Strategy Runtime intentionally keeps legacy `backtest_sma_cross` and `backtest_portfolio_sma_cross` intact. The new path proves `SMA/portfolio signals -> Signal -> OrderRequest -> Risk/AUDIT -> PaperGateway -> Position/Account`.
 - Unified Strategy Runtime scoped trading-kernel quality gate is green as of 2026-05-31 with `42 passed` trading tests.
+- Strategy Runtime Read Model starts on 2026-05-31 on branch `codex/strategy-runtime-read-model`. Scope is read-side only: convert kernel `ORDER/TRADE/POSITION/ACCOUNT` events into `KernelBacktestResult` timelines, equity curve, final account, and final positions.
+- Strategy Runtime Read Model supports both in-memory runtime events and `JsonlEventStore.read_events()` replay. It intentionally does not calculate legacy metrics or rewrite legacy backtest result classes yet.
+- Strategy Runtime Read Model scoped trading-kernel quality gate is green as of 2026-05-31 with `45 passed` trading tests.
 
 ## Errors Encountered
 | Error | Attempt | Resolution |

@@ -56,6 +56,9 @@
 - Unified Strategy Runtime should treat legacy strategies as signal producers only. Order creation, risk checks, audit events, paper matching, and portfolio/account mutation stay in `alphapulse.app.trading`.
 - The first Strategy Runtime slice uses fixed-lot sizing. This proves the shared kernel path without prematurely migrating portfolio allocation, stop-loss/take-profit, or equity-curve parity.
 - Legacy backtest functions remain compatibility paths. Future work can make them consume Strategy Runtime events or expose a separate read model, but this phase should not entangle old float/dataclass backtest trades with new Decimal/Pydantic trading facts.
+- Strategy Runtime Read Model should be built from canonical events, not from `PaperTradingResult` internals. This keeps in-memory runtime and JSONL replay aligned.
+- `KernelBacktestResult` currently exposes timelines and final state but does not calculate legacy metrics. Metric calculation should be a later read-side layer over `equity_curve` and `trades`.
+- Final positions should be derived from the latest `POSITION` event per symbol, while final account should be the latest `ACCOUNT` event. This keeps replay deterministic without re-running risk or gateway logic.
 
 ## Open Questions
 - Whether MVP should support simulated trading only first, or also include a live brokerage gateway behind strict paper/live separation.

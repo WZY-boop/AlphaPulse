@@ -9,6 +9,15 @@ from alphapulse.app.trading.order_service import (
 )
 from alphapulse.app.trading.paper_gateway import PaperExecution, PaperGateway
 from alphapulse.app.trading.portfolio import InMemoryPortfolio, PortfolioSnapshot
+from alphapulse.app.trading.read_model import (
+    AccountTimelinePoint,
+    EquityPoint,
+    KernelBacktestResult,
+    KernelBacktestResultBuilder,
+    OrderTimelinePoint,
+    PositionTimelinePoint,
+    TradeTimelinePoint,
+)
 from alphapulse.app.trading.recovery import PortfolioRecovery, recover_processed_request_ids
 from alphapulse.app.trading.risk import RiskPreCheck
 from alphapulse.app.trading.strategy_runtime import (
@@ -19,20 +28,27 @@ from alphapulse.app.trading.strategy_runtime import (
 )
 
 __all__ = [
+    "AccountTimelinePoint",
     "DuplicateOrderRequestError",
+    "EquityPoint",
     "EventEngine",
     "InMemoryPortfolio",
     "JsonlEventStore",
+    "KernelBacktestResult",
+    "KernelBacktestResultBuilder",
     "LegacyStrategySignalAdapter",
+    "OrderTimelinePoint",
     "PaperExecution",
     "PaperGateway",
     "PaperTradingLoop",
     "PaperTradingResult",
     "PortfolioRecovery",
     "PortfolioSnapshot",
+    "PositionTimelinePoint",
     "RiskPreCheck",
     "StrategyOrderIntent",
     "StrategyPaperRuntime",
     "StrategyRuntimeResult",
+    "TradeTimelinePoint",
     "recover_processed_request_ids",
 ]

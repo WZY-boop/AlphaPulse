@@ -80,3 +80,14 @@
   - `python -m ruff check --no-cache src/alphapulse/domain/trading src/alphapulse/app/trading tests/unit/trading` -> passed
   - `python -m mypy --cache-dir .mypy_cache_trading src/alphapulse/domain/trading src/alphapulse/app/trading` -> passed
   - `python -m black --check src/alphapulse/domain/trading src/alphapulse/app/trading tests/unit/trading` -> passed
+- Committed the user's CodeGraph ignore rule separately: `8d57006 chore: ignore CodeGraph index`.
+- Created branch `codex/strategy-runtime-read-model` for Strategy Runtime read-model work.
+- Wrote Strategy Runtime Read Model implementation plan at `docs/superpowers/plans/2026-05-31-alphapulse-strategy-runtime-read-model.md`.
+- Wrote failing tests for building a kernel backtest result from in-memory Strategy Runtime events, JSONL replay events, and two-symbol portfolio runtime events.
+- Implemented `KernelBacktestResultBuilder`, `KernelBacktestResult`, and timeline point dataclasses in `python-engine/src/alphapulse/app/trading/read_model.py`.
+- The read model exposes order, trade, position, account, equity curve, final account, and final positions from the canonical event stream.
+- Strategy Runtime Read Model scoped verification passed:
+  - `python -m pytest tests/unit/trading -q --no-cov` -> `45 passed`
+  - `python -m ruff check --no-cache src/alphapulse/domain/trading src/alphapulse/app/trading tests/unit/trading` -> passed
+  - `python -m mypy --cache-dir .mypy_cache_trading src/alphapulse/domain/trading src/alphapulse/app/trading` -> passed
+  - `python -m black --check src/alphapulse/domain/trading src/alphapulse/app/trading tests/unit/trading` -> passed
