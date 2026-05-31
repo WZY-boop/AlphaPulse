@@ -1,0 +1,45 @@
+# AlphaPulse Quant Platform Findings
+
+## Current Project Snapshot
+- Root modules observed: `java-backend`, `api-gateway`, `python-engine`, `vue-frontend`, `docker`, `docs`, `scripts`, `tests`.
+- Current project appears to already target a distributed stock quantitative analysis system with Java services, Python quant engine, Vue frontend, Docker deployment, observability, and tests.
+- Existing docs include architecture, API, deployment, Docker deployment, testing, load testing, data partitioning, backup, CI/CD, robustness, and code review notes.
+- Current folder is not a Git repository, so local git history/status is unavailable from this workspace.
+- Python engine dependencies and structure confirm FastAPI, Pandas, NumPy, AkShare, DuckDB, Parquet, Redis, Pydantic, observability, pytest, Ruff, Black, MyPy, and Ports & Adapters modules.
+- Java backend already includes Spring Boot, JPA, Redis, JWT, OpenFeign, Consul discovery, load balancer, Resilience4j, Micrometer/Prometheus, tracing, Bucket4j, SpotBugs, Checkstyle, and JaCoCo.
+- API gateway already exists with Spring Cloud Gateway, JWT filter, request logging, Redis/Bucket4j rate limiting, Consul, load balancing, and Prometheus/tracing dependencies.
+- Frontend is still relatively small compared with QuantDinger: Vue pages include Home, Login, StockDetail, Strategy, Backtest, and reusable KLine/Equity/StockSelector components.
+
+## Requested Reference Direction
+- Architecture inspiration: vn.py event engine, Gateway abstraction, risk control, backtesting module.
+- Product inspiration: QuantDinger-style web workspace, AI analysis, Docker deployment, Agent/MCP experience.
+- Current phase: architecture breakdown and MVP scope only; no code implementation.
+
+## External Reference Findings
+- vn.py/VeighNa positions itself as an open-source Python quant trading framework with event engine, gateways, strategy apps, backtesting, paper account, risk manager, web trader, data manager/recorder, RPC, and database/datafeed adapters.
+- vn.py event engine pattern: `Event(type, data)`, internal queue, type-specific handlers, general handlers, and timer events. For AlphaPulse, this suggests a small internal event bus for market data, signals, orders, trades, risk decisions, and job progress.
+- vn.py gateway pattern: `BaseGateway` defines non-blocking methods such as connect, close, subscribe, send_order, cancel_order, query_account, query_position, query_history, with callbacks that push tick/order/trade/position/account/contract/log events into the event engine.
+- vn.py risk manager reference: pre-trade risk checks such as active order count, daily order/cancel limits, duplicate order detection, single-order size, and order validity. AlphaPulse MVP should implement these as paper-trading guardrails before live trading.
+- vn.py CTA backtester reference: GUI-based workflow for data download, historical backtest, and parameter optimization. AlphaPulse should bring this idea into a web workbench instead of a desktop GUI.
+- QuantDinger reference: self-hosted AI quant OS with Docker Compose, Vue web workspace, AI market research, Python indicator/strategy authoring, server-side backtests, live/paper execution, Agent Gateway, MCP wrapper, audit logs, and paper-only defaults.
+- QuantDinger Agent Gateway reference: classify capabilities by risk class R/W/B/N/C/T, require scoped agent tokens, audit every call, default trading tokens to paper-only, require server opt-in and allowlists for live trading, and expose MCP as a thin wrapper over stable REST APIs.
+- QuantDinger Docker reference: one deployable stack with DB, Redis, backend, frontend, health checks, env-driven secrets, and refusal to boot on insecure default secret. AlphaPulse already has richer multi-service Docker, so the useful idea is first-run safety and productized setup.
+- OpenAI official docs reference: the Responses API can use remote MCP servers as tools, and remote MCP tool calls can be auto-allowed or require developer approval. Official safety guidance recommends approval for sensitive actions, trusted MCP servers, and logging/reviewing data shared with MCP servers.
+- OpenAI Agents SDK reference: use the SDK path when the application owns orchestration, tool execution, approvals, and state. Built-in tracing records LLM generations, tool calls, handoffs, guardrails, and custom events.
+- Context7 was requested but unavailable in this session because the tool returned an invalid API key. No Context7-derived claims are used.
+
+## Architecture Implication For AlphaPulse
+- The repo already has platform scaffolding; the next major value is a domain runtime layer inside `python-engine`, not another broad infrastructure rewrite.
+- Keep Java as identity/business/orchestration and API gateway as unified ingress. Put quant runtime primitives in Python where strategy/backtest/data already live.
+- Make browser workspace the product shell: research, data, strategy, backtest, paper trade, risk, agent tokens, and audit.
+- Treat AI/Agent/MCP as controlled consumers of the same service surface, not as a separate trading path.
+- Phase 1 implementation planning should create new focused Python packages instead of modifying existing backtest files: `alphapulse.domain.trading` for domain contracts and `alphapulse.app.trading` for the in-process event engine.
+- Existing `python-engine` pytest configuration enforces whole-package coverage by default, so TDD red-green steps should use `--no-cov` for focused tests and reserve full coverage verification for the final quality gate.
+- Phase 1 trading kernel contracts now live under `alphapulse.domain.trading` and `alphapulse.app.trading`; they are not wired into existing backtest, broker, API, Java, or Vue paths.
+- The full Python engine test suite currently has unrelated failures outside Phase 1: FastAPI/Starlette `TestClient` is incompatible with the installed `httpx`, one storage test's monkeypatched DuckDB connection lacks `close()`, one strategy test creates arrays of different lengths, and repository-wide coverage is below the configured 80% threshold.
+
+## Open Questions
+- Whether MVP should support simulated trading only first, or also include a live brokerage gateway behind strict paper/live separation.
+- Whether initial market should stay A-share focused through AkShare-style data, or define a broker-neutral gateway from day one.
+- Whether the first AI experience should use only user-provided OpenAI-compatible keys, or ship a provider abstraction with OpenAI as the first configured provider.
+- Whether to add a lightweight event bus in-process first or introduce a broker such as Redis Streams later. Recommendation: in-process first for MVP; evolve only when real multi-process runtime demands it.

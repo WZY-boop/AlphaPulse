@@ -1,0 +1,139 @@
+spring:
+  application:
+    name: alphapulse-backend
+  messages:
+    basename: messages
+    encoding: UTF-8
+    fallback-to-system-locale: false
+  cloud:
+    consul:
+      host: ${CONSUL_HOST:consul}
+      port: ${CONSUL_PORT:8500}
+      discovery:
+        enabled: true
+        register: true
+        deregister: true
+        health-check-path: /actuator/health
+        health-check-interval: 10s
+        health-check-critical-timeout: 30s
+        instance-id: ${spring.application.name}-${spring.cloud.client.ip-address}-${server.port}
+        prefer-ip-address: true
+        ip-address: ${spring.cloud.client.ip-address:}
+        tags:
+          - version=${APP_VERSION:1.0.0}
+          - environment=${ENVIRONMENT:production}
+        heartbeat:
+          enabled: true
+          interval: 5s
+          ttl: 15s
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/alphapulse?useSSL=false&serverTimezone=UTC&characterEncoding=utf8}
+    username: ${SPRING_DATASOURCE_USERNAME:root}
+    password: ${SPRING_DATASOURCE_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect
+        format_sql: true
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+      timeout: 2000ms
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      show-details: when-authorized
+    prometheus:
+      enabled: true
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+      percentiles:
+        http.server.requests: 0.5, 0.9, 0.95, 0.99
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLING_PROBABILITY:1.0}  # 采样率：1.0表示100%采样
+    baggage:
+      correlation:
+        enabled: true
+        fields: userId,requestId
+
+logging:
+  level:
+    com.alphapulse: DEBUG
+    org.springframework.web: INFO
+    # Feign 客户端日志
+    com.alphapulse.client: DEBUG
+
+quant:
+  engine:
+    url: ${QUANT_ENGINE_URL:http://localhost:8000}
+
+# Resilience4j 熔断器配置
+resilience4j:
+  circuitbreaker:
+    instances:
+      quantEngine:
+        registerHealthIndicator: true
+        slidingWindowSize: 10                    # 滑动窗口大小（最近10次调用）
+        minimumNumberOfCalls: 5                  # 最少调用次数（至少5次才计算失败率）
+        permittedNumberOfCallsInHalfOpenState: 3  # 半开状态允许的调用次数
+        automaticTransitionFromOpenToHalfOpenEnabled: true
+        waitDurationInOpenState: 10s              # 熔断打开后等待时间（10秒后进入半开状态）
+        failureRateThreshold: 50                  # 失败率阈值（50%，超过则熔断）
+        slowCallRateThreshold: 100                 # 慢调用率阈值（100%）
+        slowCallDurationThreshold: 5s             # 慢调用时间阈值（超过5秒视为慢调用）
+        recordExceptions:
+          - java.net.SocketTimeoutException
+          - java.net.ConnectException
+          - java.io.IOException
+          - feign.FeignException
+  retry:
+    instances:
+      quantEngine:
+        maxAttempts: 3                            # 最大重试次数（加上初始请求共4次）
+        waitDuration: 100ms                        # 初始等待时间
+        enableExponentialBackoff: true             # 启用指数退避
+        exponentialBackoffMultiplier: 2            # 指数退避倍数
+        retryExceptions:
+          - java.net.SocketTimeoutException
+          - java.net.ConnectException
+          - java.io.IOException
+          - feign.FeignException
+
+jwt:
+  expiration: ${JWT_EXPIRATION:86400000}  # 24 hours in milliseconds
+
+# Zipkin配置 (发送到Jaeger的Zipkin兼容端点)
+# Spring Boot 3.x的Micrometer Tracing会自动使用此配置
+zipkin:
+  tracing:
+    endpoint: ${ZIPKIN_ENDPOINT:http://jaeger:9411/api/v2/spans}  # Jaeger的Zipkin兼容端点

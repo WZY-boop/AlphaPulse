@@ -1,0 +1,17 @@
+{
+  "version": "8.0.0",
+  "title": "AlphaPulse 日志概览",
+  "description": "AlphaPulse系统日志监控和分析仪表板",
+  "panelsJSON": "[{\"version\":\"8.0.0\",\"gridData\":{\"x\":0,\"y\":0,\"w\":24,\"h\":3,\"i\":\"1\"},\"id\":\"1\",\"type\":\"visualization\",\"panelIndex\":\"1\",\"embeddableConfig\":{}},{\"version\":\"8.0.0\",\"gridData\":{\"x\":0,\"y\":3,\"w\":12,\"h\":6,\"i\":\"2\"},\"id\":\"2\",\"type\":\"visualization\",\"panelIndex\":\"2\",\"embeddableConfig\":{}},{\"version\":\"8.0.0\",\"gridData\":{\"x\":12,\"y\":3,\"w\":12,\"h\":6,\"i\":\"3\"},\"id\":\"3\",\"type\":\"visualization\",\"panelIndex\":\"3\",\"embeddableConfig\":{}},{\"version\":\"8.0.0\",\"gridData\":{\"x\":0,\"y\":9,\"w\":24,\"h\":8,\"i\":\"4\"},\"id\":\"4\",\"type\":\"visualization\",\"panelIndex\":\"4\",\"embeddableConfig\":{}},{\"version\":\"8.0.0\",\"gridData\":{\"x\":0,\"y\":17,\"w\":12,\"h\":6,\"i\":\"5\"},\"id\":\"5\",\"type\":\"visualization\",\"panelIndex\":\"5\",\"embeddableConfig\":{}},{\"version\":\"8.0.0\",\"gridData\":{\"x\":12,\"y\":17,\"w\":12,\"h\":6,\"i\":\"6\"},\"id\":\"6\",\"type\":\"visualization\",\"panelIndex\":\"6\",\"embeddableConfig\":{}}]",
+  "optionsJSON": "{\"darkTheme\":false,\"hidePanelTitles\":false,\"useMargins\":true}",
+  "timeRestore": true,
+  "timeTo": "now",
+  "timeFrom": "now-1h",
+  "refreshInterval": {
+    "pause": false,
+    "value": 30000
+  },
+  "kibanaSavedObjectMeta": {
+    "searchSourceJSON": "{\"query\":{\"query\":\"\",\"language\":\"kuery\"},\"filter\":[]}"
+  }
+}

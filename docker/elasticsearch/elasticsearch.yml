@@ -1,0 +1,19 @@
+cluster.name: alphapulse-cluster
+node.name: alphapulse-node-1
+network.host: 0.0.0.0
+discovery.type: single-node
+
+# 内存设置
+bootstrap.memory_lock: false
+
+# 索引设置
+action.auto_create_index: true
+
+# 安全设置（开发环境）
+xpack.security.enabled: false
+xpack.security.enrollment.enabled: false
+xpack.security.http.ssl.enabled: false
+xpack.security.transport.ssl.enabled: false
+
+# 日志保留策略（30天）
+action.auto_create_index: true

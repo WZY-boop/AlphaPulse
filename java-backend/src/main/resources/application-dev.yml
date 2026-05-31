@@ -1,0 +1,10 @@
+spring:
+  jpa:
+    show-sql: true
+  datasource:
+    url: jdbc:mysql://localhost:3306/alphapulse?useSSL=false&serverTimezone=UTC&characterEncoding=utf8
+
+logging:
+  level:
+    root: INFO
+    com.alphapulse: DEBUG

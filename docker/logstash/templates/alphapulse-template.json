@@ -1,0 +1,90 @@
+{
+  "index_patterns": ["alphapulse-logs-*"],
+  "settings": {
+    "number_of_shards": 1,
+    "number_of_replicas": 0,
+    "index.lifecycle.name": "alphapulse-logs-policy",
+    "index.lifecycle.rollover_alias": "alphapulse-logs"
+  },
+  "mappings": {
+    "properties": {
+      "@timestamp": {
+        "type": "date"
+      },
+      "timestamp": {
+        "type": "date"
+      },
+      "level": {
+        "type": "keyword"
+      },
+      "logger": {
+        "type": "keyword"
+      },
+      "message": {
+        "type": "text",
+        "analyzer": "standard"
+      },
+      "service": {
+        "type": "keyword"
+      },
+      "service_name": {
+        "type": "keyword"
+      },
+      "type": {
+        "type": "keyword"
+      },
+      "thread": {
+        "type": "keyword"
+      },
+      "requestId": {
+        "type": "keyword"
+      },
+      "request_id": {
+        "type": "keyword"
+      },
+      "http_request_id": {
+        "type": "keyword"
+      },
+      "http_method": {
+        "type": "keyword"
+      },
+      "http_uri": {
+        "type": "keyword"
+      },
+      "http_status": {
+        "type": "integer"
+      },
+      "class": {
+        "type": "keyword"
+      },
+      "method": {
+        "type": "keyword"
+      },
+      "line": {
+        "type": "integer"
+      },
+      "module": {
+        "type": "keyword"
+      },
+      "function": {
+        "type": "keyword"
+      },
+      "exception": {
+        "type": "text"
+      },
+      "stackTrace": {
+        "type": "text"
+      },
+      "has_exception": {
+        "type": "boolean"
+      },
+      "environment": {
+        "type": "keyword"
+      },
+      "mdc": {
+        "type": "object",
+        "enabled": true
+      }
+    }
+  }
+}

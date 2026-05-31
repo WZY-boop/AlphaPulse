@@ -1,0 +1,8 @@
+# AlphaPulse 备份定时任务
+# 格式: 分钟 小时 日 月 星期 命令
+
+# 每天凌晨 2:00 执行完整备份
+0 2 * * * /scripts/backup_all.sh >> /var/log/backup/backup.log 2>&1
+
+# 每周日凌晨 3:00 执行完整备份（周备份）
+0 3 * * 0 /scripts/backup_all.sh >> /var/log/backup/backup.log 2>&1

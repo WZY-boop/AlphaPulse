@@ -1,0 +1,122 @@
+groups:
+  - name: alphapulse_alerts
+    interval: 30s
+    rules:
+      # API错误率告警
+      - alert: HighAPIErrorRate
+        expr: |
+          (
+            sum(rate(alphapulse_api_errors_total[5m])) by (application, endpoint)
+            /
+            sum(rate(alphapulse_api_requests_total[5m])) by (application, endpoint)
+          ) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "API错误率过高"
+          description: "{{ $labels.application }} 的 {{ $labels.endpoint }} 错误率超过5%，当前值: {{ $value | humanizePercentage }}"
+
+      # API错误率严重告警
+      - alert: CriticalAPIErrorRate
+        expr: |
+          (
+            sum(rate(alphapulse_api_errors_total[5m])) by (application, endpoint)
+            /
+            sum(rate(alphapulse_api_requests_total[5m])) by (application, endpoint)
+          ) > 0.1
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "API错误率严重过高"
+          description: "{{ $labels.application }} 的 {{ $labels.endpoint }} 错误率超过10%，当前值: {{ $value | humanizePercentage }}"
+
+      # API响应时间告警
+      - alert: HighAPIResponseTime
+        expr: |
+          histogram_quantile(0.95, 
+            sum(rate(alphapulse_api_response_time_seconds_bucket[5m])) by (le, application, endpoint)
+          ) > 2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "API响应时间过长"
+          description: "{{ $labels.application }} 的 {{ $labels.endpoint }} P95响应时间超过2秒，当前值: {{ $value }}秒"
+
+      # 服务不可用告警
+      - alert: ServiceDown
+        expr: up{job=~"java-backend|python-engine"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "服务不可用"
+          description: "{{ $labels.job }} 服务已下线超过1分钟"
+
+      # 回测失败率告警
+      - alert: HighBacktestFailureRate
+        expr: |
+          (
+            sum(rate(alphapulse_backtest_failures_total[5m])) by (application)
+            /
+            (sum(rate(alphapulse_backtest_requests_total[5m])) by (application) + 0.001)
+          ) > 0.2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "回测失败率过高"
+          description: "{{ $labels.application }} 回测失败率超过20%，当前值: {{ $value | humanizePercentage }}"
+
+      # Feign调用失败告警
+      - alert: HighFeignFailureRate
+        expr: |
+          (
+            sum(rate(alphapulse_feign_failures_total[5m])) by (application)
+            /
+            (sum(rate(alphapulse_feign_calls_total[5m])) by (application) + 0.001)
+          ) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Feign调用失败率过高"
+          description: "{{ $labels.application }} Feign调用失败率超过10%，当前值: {{ $value | humanizePercentage }}"
+
+      # 请求量突增告警
+      - alert: SuddenRequestSpike
+        expr: |
+          (
+            sum(rate(alphapulse_api_requests_total[1m])) by (application)
+            /
+            sum(rate(alphapulse_api_requests_total[5m])) by (application)
+          ) > 3
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "请求量突增"
+          description: "{{ $labels.application }} 请求量在短时间内突增，可能是异常流量"
+
+      # 备份失败告警
+      - alert: BackupFailed
+        expr: backup_status{backup_type=~"mysql|parquet"} == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "备份失败"
+          description: "{{ $labels.backup_type }} 备份失败或超过25小时未备份"
+
+      # 备份过期告警
+      - alert: BackupStale
+        expr: |
+          (time() - backup_last_success_time{backup_type=~"mysql|parquet"}) > 86400 * 1.5
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "备份过期"
+          description: "{{ $labels.backup_type }} 备份已超过36小时未更新"

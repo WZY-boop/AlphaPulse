@@ -1,0 +1,418 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: alphapulse-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD is required (see env.example)}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-alphapulse}
+      MYSQL_USER: ${MYSQL_USER:-alphapulse}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?MYSQL_PASSWORD is required (see env.example)}
+    ports:
+      - "${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD is required (see env.example)}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - alphapulse-network
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: alphapulse-redis
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - alphapulse-network
+    restart: unless-stopped
+
+  consul:
+    image: consul:1.17
+    container_name: alphapulse-consul
+    command: agent -server -ui -node=server-1 -bootstrap-expect=1 -client=0.0.0.0 -data-dir=/consul/data
+    ports:
+      - "${CONSUL_PORT:-8500}:8500"
+      - "8600:8600/udp"
+      - "8600:8600/tcp"
+    volumes:
+      - consul_data:/consul/data
+      - ./docker/consul/consul.json:/consul/config/consul.json:ro
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8500/v1/status/leader"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - alphapulse-network
+    restart: unless-stopped
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.50
+    container_name: alphapulse-jaeger
+    environment:
+      - COLLECTOR_OTLP_ENABLED=true
+      - COLLECTOR_ZIPKIN_HOST_PORT=:9411
+    ports:
+      - "${JAEGER_UI_PORT:-16686}:16686"  # Jaeger UI
+      - "${JAEGER_AGENT_PORT:-6831}:6831/udp"  # Jaeger Agent (UDP)
+      - "${JAEGER_AGENT_PORT_TCP:-6831}:6831/tcp"  # Jaeger Agent (TCP)
+      - "${JAEGER_COLLECTOR_PORT:-14268}:14268"  # Jaeger Collector (HTTP)
+      - "${JAEGER_COLLECTOR_GRPC_PORT:-14250}:14250"  # Jaeger Collector (gRPC)
+      - "${ZIPKIN_PORT:-9411}:9411"  # Zipkin兼容端口
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:16686/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    networks:
+      - alphapulse-network
+    restart: unless-stopped
+
+  python-engine:
+    build:
+      context: .
+      dockerfile: docker/python-engine/Dockerfile
+    container_name: alphapulse-python-engine
+    environment:
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - DATA_DIR=/app/data
+      - PARQUET_DIR=/app/data/parquet
+      - DUCKDB_PATH=/app/data/duckdb/alphapulse.duckdb
+      - LOGSTASH_HOST=logstash
+      - LOGSTASH_PORT=5001
+      - CONSUL_HOST=consul
+      - CONSUL_PORT=8500
+      - CONSUL_ENABLED=true
+      - SERVICE_NAME=quant-engine
+      - SERVICE_PORT=8000
+      - SERVICE_IP=python-engine
+      - JAEGER_ENABLED=true
+      - JAEGER_ENDPOINT=http://jaeger:14268/api/traces
+      - JAEGER_AGENT_HOST=jaeger
+      - JAEGER_AGENT_PORT=6831
+      - TRACING_SAMPLING_PROBABILITY=0.1
+    ports:
+      - "${PYTHON_ENGINE_PORT:-8000}:8000"
+    volumes:
+      - python_data:/app/data
+    depends_on:
+      redis:
+        condition: service_healthy
+      consul:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5).read()"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - alphapulse-network
+    restart: unless-stopped
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: docker/api-gateway/Dockerfile
+    container_name: alphapulse-api-gateway
+    environment:
+      - SPRING_DATA_REDIS_HOST=redis
+      - SPRING_DATA_REDIS_PORT=6379
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET is required (see env.example)}
+      - JWT_EXPIRATION=${JWT_EXPIRATION:-86400000}
+      - LOGSTASH_HOST=logstash
+      - LOGSTASH_PORT=5000
+      - CONSUL_HOST=consul
+      - CONSUL_PORT=8500
+      - SPRING_CLOUD_CONSUL_DISCOVERY_IPADDRESS=${SPRING_CLOUD_CONSUL_DISCOVERY_IPADDRESS:-api-gateway}
+      - ZIPKIN_ENDPOINT=http://jaeger:9411/api/v2/spans
+      - TRACING_SAMPLING_PROBABILITY=0.1
+    ports:
+      - "${API_GATEWAY_PORT:-8081}:8081"
+    depends_on:
+      redis:
+        condition: service_healthy
+      consul:
+        condition: service_healthy
+      java-backend:
+        condition: service_healthy
+      python-engine:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8081/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    networks:
+      - alphapulse-network
+    restart: unless-stopped
+
+  java-backend:
+    build:
+      context: .
+      dockerfile: docker/java-backend/Dockerfile
+    container_name: alphapulse-java-backend
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-alphapulse}?useSSL=false&serverTimezone=UTC&characterEncoding=utf8
+      - SPRING_DATASOURCE_USERNAME=${MYSQL_USER:-alphapulse}
+      - SPRING_DATASOURCE_PASSWORD=${MYSQL_PASSWORD:?MYSQL_PASSWORD is required (see env.example)}
+      - SPRING_DATA_REDIS_HOST=redis
+      - SPRING_DATA_REDIS_PORT=6379
+      - QUANT_ENGINE_URL=http://python-engine:8000
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET is required (see env.example)}
+      - JWT_EXPIRATION=${JWT_EXPIRATION:-86400000}
+      - LOGSTASH_HOST=logstash
+      - LOGSTASH_PORT=5000
+      - CONSUL_HOST=consul
+      - CONSUL_PORT=8500
+      - SPRING_CLOUD_CONSUL_DISCOVERY_IPADDRESS=${SPRING_CLOUD_CONSUL_DISCOVERY_IPADDRESS:-java-backend}
+      - JAEGER_ENABLED=true
+      - ZIPKIN_ENDPOINT=http://jaeger:9411/api/v2/spans
+      - TRACING_SAMPLING_PROBABILITY=0.1
+    ports:
+      - "${JAVA_BACKEND_PORT:-8080}:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      consul:
+        condition: service_healthy
+      python-engine:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    networks:
+      - alphapulse-network
+    restart: unless-stopped
+
+  vue-frontend:
+    build:
+      context: .
+      dockerfile: docker/vue-frontend/Dockerfile
+    container_name: alphapulse-vue-frontend
+    ports:
+      - "${VUE_FRONTEND_PORT:-5173}:80"
+    depends_on:
+      - java-backend
+      - python-engine
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    networks:
+      - alphapulse-network
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: alphapulse-prometheus
+    ports:
+      - "${PROMETHEUS_PORT:-9090}:9090"
+    volumes:
+      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - ./docker/prometheus/alerts.yml:/etc/prometheus/alerts.yml
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=30d'
+      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
+      - '--web.console.templates=/usr/share/prometheus/consoles'
+    depends_on:
+      - java-backend
+      - python-engine
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:9090/-/healthy"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    networks:
+      - alphapulse-network
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: alphapulse-grafana
+    ports:
+      - "${GRAFANA_PORT:-3000}:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD is required (see env.example)}
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_SERVER_ROOT_URL=http://localhost:3000
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./docker/grafana/provisioning:/etc/grafana/provisioning
+      - ./docker/grafana/dashboards:/etc/grafana/provisioning/dashboards
+    depends_on:
+      - prometheus
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - alphapulse-network
+    restart: unless-stopped
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.11.0
+    container_name: alphapulse-elasticsearch
+    environment:
+      - discovery.type=single-node
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+      - xpack.security.enabled=false
+      - xpack.security.enrollment.enabled=false
+      - action.auto_create_index=true
+    ports:
+      - "${ELASTICSEARCH_PORT:-9200}:9200"
+      - "${ELASTICSEARCH_TRANSPORT_PORT:-9300}:9300"
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+      - ./docker/elasticsearch/elasticsearch.yml:/usr/share/elasticsearch/config/elasticsearch.yml:ro
+      - ./docker/elasticsearch/ilm-policy.json:/usr/share/elasticsearch/config/ilm-policy.json:ro
+      - ./docker/elasticsearch/setup-ilm.sh:/usr/share/elasticsearch/setup-ilm.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:9200/_cluster/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    networks:
+      - alphapulse-network
+    restart: unless-stopped
+
+  logstash:
+    image: docker.elastic.co/logstash/logstash:8.11.0
+    container_name: alphapulse-logstash
+    environment:
+      - "LS_JAVA_OPTS=-Xmx256m -Xms256m"
+      - ENVIRONMENT=${ENVIRONMENT:-production}
+    ports:
+      - "${LOGSTASH_TCP_PORT:-5000}:5000"
+      - "${LOGSTASH_TCP_PORT_PYTHON:-5001}:5001"
+      - "${LOGSTASH_UDP_PORT:-5002}:5002/udp"
+    volumes:
+      - ./docker/logstash/pipeline:/usr/share/logstash/pipeline:ro
+      - ./docker/logstash/config:/usr/share/logstash/config:ro
+      - ./docker/logstash/templates:/usr/share/logstash/templates:ro
+      - ./docker/logstash/pipelines.yml:/usr/share/logstash/config/pipelines.yml:ro
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:9600/_node/stats || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    networks:
+      - alphapulse-network
+    restart: unless-stopped
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.11.0
+    container_name: alphapulse-kibana
+    ports:
+      - "${KIBANA_PORT:-5601}:5601"
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+      - SERVERNAME=kibana
+    volumes:
+      - kibana_data:/usr/share/kibana/data
+      - ./docker/kibana/kibana.yml:/usr/share/kibana/config/kibana.yml:ro
+      - ./docker/kibana/provisioning:/etc/kibana/provisioning:ro
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:5601/api/status || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    networks:
+      - alphapulse-network
+    restart: unless-stopped
+
+  backup-service:
+    build:
+      context: .
+      dockerfile: docker/backup/Dockerfile
+    container_name: alphapulse-backup-service
+    environment:
+      - MYSQL_HOST=mysql
+      - MYSQL_DATABASE=${MYSQL_DATABASE:-alphapulse}
+      - MYSQL_USER=${MYSQL_USER:-alphapulse}
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD:?MYSQL_PASSWORD is required (see env.example)}
+      - DATA_VOLUME=alphapulse_python_data
+      - BACKUP_DIR=/backups
+      - RETENTION_DAYS=${BACKUP_RETENTION_DAYS:-7}
+      - RETENTION_WEEKS=${BACKUP_RETENTION_WEEKS:-4}
+      - METRICS_PORT=${BACKUP_METRICS_PORT:-9091}
+    volumes:
+      - backup_data:/backups
+      - python_data:/data:ro
+    depends_on:
+      - mysql
+      - python-engine
+    ports:
+      - "${BACKUP_METRICS_PORT:-9091}:9091"
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:9091/metrics"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    networks:
+      - alphapulse-network
+    restart: unless-stopped
+
+volumes:
+  mysql_data:
+    driver: local
+  redis_data:
+    driver: local
+  python_data:
+    driver: local
+  prometheus_data:
+    driver: local
+  grafana_data:
+    driver: local
+  elasticsearch_data:
+    driver: local
+  kibana_data:
+    driver: local
+  backup_data:
+    driver: local
+  consul_data:
+    driver: local
+
+networks:
+  alphapulse-network:
+    driver: bridge

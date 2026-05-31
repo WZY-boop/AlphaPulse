@@ -1,0 +1,408 @@
+下面给你一套“**能写进简历、能体现架构能力、还能持续迭代的**”开源项目方案：做一个 **Stock Analysis System（股票分析系统）**——核心不是“预测必赚”，而是把 **数据工程 + 后端架构 + 量化研究工具链 + 工程化规范** 全部做成一个像样的产品级项目。
+
+我会按“项目定位 → 架构设计 → 仓库结构 → 关键模块怎么写 → 工程化/CI → Roadmap → 简历写法”一步步教你落地。
+
+---
+
+## 0) 项目定位（你写到 README 第一屏的那段）
+
+**项目名建议**：`quanta-lab` / `stockscope` / `alpha-forge`（随便取，重点是清晰）
+
+**一句话定位**（Example）：
+> 一个可扩展的股票数据与因子分析平台：支持多数据源接入、指标/因子计算、回测与组合评估、API 服务与可视化仪表盘，强调可复现、可测试、可部署。
+
+**你要刻意强调的“能力标签”**（为简历服务）：
+- 数据管道：采集、清洗、校验、落库、增量更新、缓存、重试、限流
+- 架构：分层/六边形架构（Ports & Adapters）、插件化数据源、领域模型
+- 分析：指标/因子库、事件对齐、避免未来函数、回测引擎、性能评估
+- 工程化：类型标注、lint/format、单测/集成测、CI、Docker、可观测性（日志/指标）
+- 产品化：API 文档（OpenAPI）、CLI、Dashboard、示例 notebook、可一键启动 demo
+
+---
+
+## 1) 总体架构：把“研究脚本”升级成“系统”
+
+推荐你做成 **单仓库（monorepo）+ 清晰分层 + 可选多运行形态**：
+
+- **Research 形态**：Jupyter/Notebook 调用核心库（适合展示量化思维）
+- **Service 形态**：FastAPI 提供 REST API（适合展示后端能力，且自带交互式 API 文档）
+- **Pipeline 形态**：定时任务拉数据、跑特征计算、产出数据集（适合展示数据工程）
+
+### 1.1 分层/六边形（Ports & Adapters）思想（强烈建议）
+核心原则：**领域逻辑不依赖外部实现**（数据源、数据库、消息队列都可以替换）。
+
+- `domain/`：K线、复权因子、财务指标、因子、信号、组合、回测结果（纯 Python、无 IO）
+- `ports/`：抽象接口（DataProvider、PriceStore、FactorStore、Broker、Notifier…）
+- `adapters/`：具体实现（Alpaca/IBKR/Tushare…、Postgres/DuckDB…、Email/Telegram…）
+- `app/`：用例层（更新数据、跑回测、生成报告）
+- `api/`：HTTP 层（FastAPI）
+- `ui/`：可视化（建议先 Streamlit，后 Next.js 也行）
+
+---
+
+## 2) 技术栈选择（“看起来就像认真做工程的人”）
+
+我给你一个默认组合（你照这个做，呈现度很高）：
+
+| 目标 | 选型 | 为什么对简历加分 |
+|---|---|---|
+| Web API | **FastAPI** | 现代 Python API 框架，类型提示驱动，自动生成 OpenAPI 文档，工程感强 |
+| 配置管理 | **pydantic-settings** | 配置类型安全、可从环境变量加载，适合 12-factor 风格 |
+| 数据湖（历史数据） | **Parquet** | 列式存储，适合分析/ML 管线、节省存储并提高读取效率 |
+| 本地分析引擎 | **DuckDB** | 直接查询 Parquet，支持列裁剪与过滤下推，做分析很爽 |
+| 在线查询（可选进阶） | Postgres + TimescaleDB | 时间序列优化、连续聚合等更像“生产系统” |
+| 回测（可选两条路） | 自写简化事件驱动引擎 +（可选）vectorbt/backtrader 对照 | 自写体现能力；对照成熟框架体现视野。vectorbt 强调向量化/NumPy+Numba；backtrader 是成熟回测框架 |
+| 代码质量 | ruff + black + mypy + pytest + pre-commit | ruff 快、规则全；Black 统一格式；mypy 做静态类型检查；pytest 测试体系成熟；pre-commit 管钩子 |
+| 打包/依赖 | Poetry | 锁依赖、打包、发布流程清晰 |
+
+---
+
+## 3) 仓库结构（你直接照抄就能开工）
+
+```text
+stock-analysis-system/
+  README.md
+  LICENSE
+  pyproject.toml
+  .pre-commit-config.yaml
+  .github/
+    workflows/
+      ci.yml
+
+  docs/
+    architecture.md
+    api.md
+    data_model.md
+
+  src/stockscope/
+    __init__.py
+
+    domain/
+      models.py            # Candle, Split, Dividend, ...
+      indicators.py        # SMA, EMA, RSI...
+      factors/             # factor definitions
+      portfolio/           # positions, pnl, metrics
+
+    ports/
+      market_data.py       # interface: MarketDataProvider
+      storage.py           # interface: PriceStore/FactorStore
+      broker.py            # interface: Broker (可选)
+
+    adapters/
+      market_data/
+        alpaca.py          # optional
+        ibkr.py            # optional
+        csv_local.py
+      storage/
+        duckdb_parquet.py
+        postgres_timescale.py  # optional
+
+    app/
+      ingestion/
+        update_prices.py
+      analytics/
+        compute_indicators.py
+        screen_stocks.py
+      backtest/
+        engine.py
+        strategies/
+          sma_cross.py
+      reports/
+        tear_sheet.py
+
+    api/
+      main.py
+      routers/
+        prices.py
+        factors.py
+        backtests.py
+
+    cli/
+      main.py              # Typer/argparse 都行
+
+  notebooks/
+    01_data_check.ipynb
+    02_factor_research.ipynb
+
+  tests/
+    unit/
+    integration/
+```
+
+这个结构的优点：**你可以在简历里说“我用 Ports & Adapters 让数据源/存储/执行可插拔”**，这比“我写了些脚本”高级很多。
+
+---
+
+## 4) 核心模块怎么写（给你关键骨架代码）
+
+下面我给的代码是“方向正确”的最小骨架，你照着扩展就能做成很完整的系统。
+
+### 4.1 配置：用 pydantic-settings 做类型安全配置
+（你后面接入 API Key、数据库 DSN、数据目录会非常舒服）
+
+```python
+# src/stockscope/app/settings.py
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import Field
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="STOCKSCOPE_", env_file=(".env",))
+
+    data_dir: str = Field(default="./data")
+    duckdb_path: str = Field(default="./data/stockscope.duckdb")
+    parquet_dir: str = Field(default="./data/parquet")
+
+    # optional providers
+    alpaca_api_key: str | None = None
+    alpaca_secret_key: str | None = None
+
+settings = Settings()
+```
+
+---
+
+### 4.2 数据源接口（Port）：让数据源可替换
+```python
+# src/stockscope/ports/market_data.py
+from __future__ import annotations
+from dataclasses import dataclass
+from datetime import date
+from typing import Protocol, Iterable
+
+@dataclass(frozen=True)
+class Candle:
+    symbol: str
+    d: date
+    open: float
+    high: float
+    low: float
+    close: float
+    volume: float
+
+class MarketDataProvider(Protocol):
+    def history_daily(self, symbols: Iterable[str], start: date, end: date) -> list[Candle]:
+        ...
+```
+
+**你后面想接 Alpaca/IBKR/本地 CSV/其他免费源，都只要实现这个接口。**
+
+---
+
+### 4.3 存储：Parquet + DuckDB（高性价比、效果惊艳）
+- Parquet 适合分析型、列式读取  
+- DuckDB 查询 Parquet 支持列裁剪/过滤下推
+
+```python
+# src/stockscope/adapters/storage/duckdb_parquet.py
+import duckdb
+import pandas as pd
+from pathlib import Path
+
+class DuckDBParquetStore:
+    def __init__(self, duckdb_path: str, parquet_dir: str):
+        self.con = duckdb.connect(duckdb_path)
+        self.parquet_dir = Path(parquet_dir)
+        self.parquet_dir.mkdir(parents=True, exist_ok=True)
+
+    def write_prices(self, df: pd.DataFrame, symbol: str) -> Path:
+        # df columns: date, open, high, low, close, volume
+        out = self.parquet_dir / f"prices_{symbol}.parquet"
+        df.to_parquet(out, index=False)
+        return out
+
+    def query_prices(self, symbol: str, start: str, end: str) -> pd.DataFrame:
+        path = self.parquet_dir / f"prices_{symbol}.parquet"
+        q = """
+        SELECT *
+        FROM read_parquet(?)
+        WHERE date >= ? AND date <= ?
+        ORDER BY date
+        """
+        return self.con.execute(q, [str(path), start, end]).df()
+```
+
+---
+
+### 4.4 指标/因子计算：把“研究能力”显性化
+你要做两件事来显得专业：
+1) 指标函数**纯函数化**（输入序列，输出序列，便于测试）
+2) 全部写单测（边界、缺失值、窗口期）
+
+```python
+# src/stockscope/domain/indicators.py
+import pandas as pd
+
+def sma(s: pd.Series, window: int) -> pd.Series:
+    return s.rolling(window=window, min_periods=window).mean()
+
+def rsi(close: pd.Series, window: int = 14) -> pd.Series:
+    delta = close.diff()
+    gain = delta.clip(lower=0)
+    loss = (-delta).clip(lower=0)
+    avg_gain = gain.rolling(window, min_periods=window).mean()
+    avg_loss = loss.rolling(window, min_periods=window).mean()
+    rs = avg_gain / avg_loss
+    return 100 - (100 / (1 + rs))
+```
+
+---
+
+### 4.5 回测：建议“自写一个简化事件驱动引擎 + 对照成熟框架”
+成熟框架你可以在 README 提“我参考了 backtrader / vectorbt 的思想”，但核心引擎自己写，最能提现能力。  
+- backtrader：回测/交易框架  
+- vectorbt：向量化回测、NumPy/Numba 加速思想  
+
+最小回测引擎（示意版）：
+
+```python
+# src/stockscope/app/backtest/engine.py
+from dataclasses import dataclass
+import pandas as pd
+
+@dataclass
+class BacktestResult:
+    equity_curve: pd.Series
+    trades: pd.DataFrame
+
+def backtest_sma_cross(prices: pd.DataFrame, fast: int, slow: int, fee_bps: float = 1.0) -> BacktestResult:
+    # prices: date, close
+    df = prices.copy()
+    df["fast"] = df["close"].rolling(fast).mean()
+    df["slow"] = df["close"].rolling(slow).mean()
+    df["signal"] = (df["fast"] > df["slow"]).astype(int)  # 1 long, 0 flat
+    df["pos"] = df["signal"].shift(1).fillna(0)           # avoid look-ahead
+    df["ret"] = df["close"].pct_change().fillna(0)
+
+    # simple fee model: charge on position change
+    turnover = (df["pos"].diff().abs().fillna(0))
+    fee = turnover * (fee_bps / 10000.0)
+    df["strategy_ret"] = df["pos"] * df["ret"] - fee
+
+    equity = (1 + df["strategy_ret"]).cumprod()
+    trades = df.loc[turnover > 0, ["date", "close", "pos"]].copy()
+
+    return BacktestResult(equity_curve=equity, trades=trades)
+```
+
+你后续再迭代：
+- 多标的组合回测
+- 资金曲线/回撤/Sharpe/胜率
+- 更真实的成交模型（滑点、涨跌停、最小交易单位等）
+
+---
+
+### 4.6 API：用 FastAPI 把系统“产品化”
+FastAPI 的优势是：类型提示、自动文档、工程化体验很好
+
+```python
+# src/stockscope/api/main.py
+from fastapi import FastAPI
+from stockscope.app.settings import settings
+
+app = FastAPI(title="StockScope", version="0.1.0")  # FastAPI 会自动出 /docs
+
+@app.get("/health")
+def health():
+    return {"status": "ok", "data_dir": settings.data_dir}
+```
+
+你要在 README 放两张图：
+1) `/docs` 的 Swagger UI 截图
+2) equity curve 的图（Plotly/Matplotlib 都行）
+
+---
+
+## 5) 工程化：让面试官一眼看出“会写可维护代码”
+
+### 5.1 代码质量四件套：ruff + black + mypy + pytest
+- ruff：快速 linter/formatter，规则覆盖面很大  
+- Black：统一格式，减少无意义 diff  
+- mypy：静态类型检查，降低维护成本  
+- pytest：测试体系成熟，fixture 机制利于扩展测试场景  
+
+### 5.2 pre-commit：把规范“自动化执行”
+pre-commit 是管理 git hooks 的框架
+
+`.pre-commit-config.yaml`（示意）：
+```yaml
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.14.11
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
+  - repo: https://github.com/psf/black
+    rev: 25.1.0
+    hooks:
+      - id: black
+```
+
+### 5.3 依赖与打包：Poetry
+Poetry 主打“确定性构建、依赖管理、打包发布一体化”  
+你可以在 README 写清楚“如何安装/如何运行/如何贡献”。
+
+---
+
+## 6) Roadmap（按里程碑做 issue，让项目看起来像真开源）
+
+建议你直接在 GitHub 开 `Projects` 或用 `ROADMAP.md`，按阶段：
+
+| 版本 | 里程碑 | 面试加分点 |
+|---|---|---|
+| v0.1 | 数据接入（CSV/某个 API）+ Parquet 存储 + 指标计算 | 数据工程闭环 |
+| v0.2 | 回测引擎（单标的）+ 报告（收益/回撤） | 量化基础与严谨性（shift 防未来函数） |
+| v0.3 | FastAPI（价格/指标/回测接口）+ Swagger 文档 | 后端产品化 |
+| v0.4 | 多数据源插件化（adapter）+ 缓存/重试/限流 | 架构能力（可扩展） |
+| v0.5 | Dashboard（Streamlit/前端）+ 告警（邮件/Telegram） | “可用系统”而不是库 |
+| v1.0 | Docker Compose 一键启动 + 集成测试 + 基准测试 | 工程成熟度 |
+
+---
+
+## 7) 可选“超加分”模块（你挑 1-2 个做就很亮眼）
+
+### A) 对照两种回测思路
+- 你自己的事件驱动（可解释、可控）
+- vectorbt 的向量化（强调 NumPy/Numba 思想）
+
+### B) 可插拔 Broker（只做 paper trading / demo）
+如果你想展示“能连交易 API”，建议默认只做 **paper trading**，避免把项目变成“自动炒股承诺”。
+
+- Alpaca 有 paper trading API（同样的 API 可切换到 live）  
+- IBKR 提供 TWS API（基于 TCP socket 协议，需连接 TWS/IB Gateway）  
+
+> 注意：开源项目里一定要写清楚免责声明（Not financial advice）和密钥管理说明。
+
+### C) 时间序列数据库（进阶）
+把实时/增量数据放 TimescaleDB，历史放 Parquet（冷热分层）。TimescaleDB 作为 Postgres 扩展用于时间序列分析是一个很“生产化”的点
+
+---
+
+## 8) 你可以直接写进简历的表述（给你可复制模板）
+
+**项目描述（中英文都行）**：
+
+- 设计并实现一个可扩展的股票分析系统（FastAPI + 数据管道 + 回测引擎），采用 Ports & Adapters 架构实现数据源与存储的可插拔扩展；提供 REST API 与自动生成的 OpenAPI 文档。  
+- 构建基于 Parquet 的历史数据湖，并使用 DuckDB 直接查询 Parquet 实现高效的列式分析与增量计算。  
+- 建立工程化规范：ruff/black/mypy/pytest + pre-commit，实现静态检查、统一格式与自动化测试的 CI 流水线，提升代码可维护性与协作效率。  
+
+---
+
+## 9) README 必须包含的“开源项目黄金内容”（决定别人会不会 star）
+
+你至少要有这些小节（强烈建议按这个顺序）：
+1) What it does（2-3 行 + 架构图）
+2) Quickstart（5 分钟跑起来：下载 demo 数据 → 启动 API → 打开 /docs）
+3) Features（打勾列表）
+4) Architecture（C4/mermaid 图 + 目录解释）
+5) Data sources & licensing（数据来源/限制/需要用户自配 key）
+6) Reproducibility（固定随机种子、版本、数据快照策略）
+7) Contributing（开发环境、测试、提 PR 规范）
+8) Disclaimer（非投资建议）
+
+---
+
+如果你就按这套方案做，哪怕你最终不靠它赚钱，它也会是一个“**很像真实工程项目**”的作品：可运行、可测试、可部署、可扩展、可展示。
+
+接下来你可以直接开工的第一步（不需要我问你任何问题）：  
+**先建仓库 + 按上面结构建空文件 + 配好 Poetry / ruff / black / mypy / pytest / pre-commit + 一个 `/health` API + 一个本地 CSV 数据源 adapter + 写入 Parquet + 画出第一条 equity curve**。这样 1 周内你就能做出一个足够“能发 GitHub”的 v0.1。

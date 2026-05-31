@@ -1,0 +1,14 @@
+[tool.poetry]
+name = "alphapulse - 基于微服务架构的分布式股票量化分析系统"
+version = "0.1.0"
+description = ""
+authors = ["wen <3079049535@qq.com>"]
+readme = "README.md"
+
+[tool.poetry.dependencies]
+python = "^3.12"
+
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"

@@ -1,0 +1,2 @@
+- pipeline.id: alphapulse-logs
+  path.config: "/usr/share/logstash/pipeline/alphapulse.conf"
